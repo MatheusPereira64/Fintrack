@@ -173,10 +173,12 @@ export function TransactionDetailScreen({ route, navigation }: any) {
           ...shadows.sm,
         }]}>
           <DetailRow label={t('transactionDetail.type')} value={typeLabel} />
-          <DetailRow
-            label={t('transactionDetail.category')}
-            value={category ? category.name : t('transactionDetail.noCategory')}
-          />
+          {!isAdjustment && (
+            <DetailRow
+              label={t('transactionDetail.category')}
+              value={category ? category.name : t('transactionDetail.noCategory')}
+            />
+          )}
           <DetailRow
             label={t('transactionDetail.account')}
             value={account?.name ?? t('transactionDetail.unknownAccount')}

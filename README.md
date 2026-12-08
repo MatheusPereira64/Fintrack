@@ -174,3 +174,7 @@ TransactionRepository.ts (SQLite)
        ↓
 Zustand Store → UI atualizada
 ```
+
+## Licença
+
+Distribuído sob a licença MIT. Veja o arquivo [LICENSE](LICENSE).

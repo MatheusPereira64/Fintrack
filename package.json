@@ -2,6 +2,7 @@
   "name": "FinTrackApp",
   "version": "1.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",
