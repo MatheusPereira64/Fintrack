@@ -6,6 +6,8 @@ import { TransactionRepository } from '../../../database/repositories/Transactio
 import { CategoryRepository } from '../../../database/repositories/CategoryRepository';
 import { getAccountsCached } from '../../../services/accountCache';
 import { getBankConfig, normalizeBankName } from './BankRegistry';
+import { CategoryRuleRepository } from '../../../database/repositories/CategoryRuleRepository';
+import { toLocalISODate } from '../../../utils/date';
 
 export function resolveAccount(
   accounts: Account[],
@@ -61,9 +63,12 @@ export async function persistParsedTransaction(
     throw new Error('Nenhuma conta cadastrada');
   }
 
-  const category = await CategoryRepository.findByName(parsed.category);
-  const categoryId = category?.id;
-  const date = new Date(opts.timestamp).toISOString().slice(0, 10);
+  // A categoria que a pessoa já escolheu para essa descrição vale mais que o palpite do parser.
+  const learned = await CategoryRuleRepository.find(parsed.description).catch(() => undefined);
+  const category = learned === undefined ? await CategoryRepository.findByName(parsed.category) : undefined;
+  const categoryId = learned ?? category?.id;
+  // Data local: toISOString jogaria um Pix das 22h para o dia seguinte no Brasil.
+  const date = toLocalISODate(new Date(opts.timestamp));
 
   const inserted = await TransactionRepository.insert({
     accountId:          account.id,

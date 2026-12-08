@@ -44,6 +44,7 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
   if (current < 5) { await migration005(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (5)'); }
   if (current < 6) { await migration006(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (6)'); }
   if (current < 7) { await migration007(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (7)'); }
+  if (current < 8) { await migration008(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (8)'); }
 }
 
 // ─── Migration 001 — Schema inicial ───────────────────────────────────────────
@@ -340,6 +341,25 @@ async function migration007(db: SQLiteDatabase): Promise<void> {
     )`,
     `CREATE INDEX IF NOT EXISTS idx_taught_patterns_pkg
      ON taught_patterns(package_name, is_active)`,
+  ];
+  for (const sql of stmts) await db.executeSql(sql);
+}
+
+// ─── Migration 008 — Regras de categoria e ajustes de saldo ───────────────────
+
+async function migration008(db: SQLiteDatabase): Promise<void> {
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS category_rules (
+      pattern     TEXT PRIMARY KEY,
+      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    // Ajustes de conciliação eram gravados como receita/despesa e inflavam os
+    // totais do mês; passam a ter tipo próprio. Descrições nos três idiomas.
+    `UPDATE transactions SET type = 'adjustment'
+     WHERE category_id IS NULL
+       AND source_notification IS NULL
+       AND description IN ('Ajuste de saldo', 'Balance adjustment')`,
   ];
   for (const sql of stmts) await db.executeSql(sql);
 }

@@ -7,7 +7,8 @@ import { Insight, InsightType, NotificationSeverity } from '../models/types';
 import { TransactionRepository } from '../database/repositories/TransactionRepository';
 import { NotificationRepository } from '../database/repositories/NotificationRepository';
 import { formatCurrency } from '../utils/currency';
-import { parseDate } from '../utils/date';
+import { parseDate, subtractMonths, toLocalISODate } from '../utils/date';
+import { detectSubscriptions } from '../utils/subscriptions';
 import i18n from '../i18n/config';
 
 function now(): { year: number; month: number } {
@@ -239,6 +240,24 @@ export const InsightService = {
       ));
     }
 
+    // ── Assinaturas que ficaram mais caras ──────────────────────────────────────
+    // Severidade info: o aviso aparece nos insights sem virar notificação a cada abertura.
+    const expenses = await TransactionRepository
+      .findExpensesSince(toLocalISODate(subtractMonths(new Date(), 6)))
+      .catch(() => []);
+    for (const sub of detectSubscriptions(expenses).filter(s => s.increased && s.previousAmount != null)) {
+      insights.push(makeInsight(
+        'anomaly',
+        i18n.t('insightService.subscriptionUpTitle', { name: sub.name }),
+        i18n.t('insightService.subscriptionUpDescription', {
+          from: formatCurrency(sub.previousAmount!),
+          to: formatCurrency(sub.amount),
+        }),
+        'info',
+        { key: sub.key },
+      ));
+    }
+
     for (const insight of insights) {
       if (insight.severity === 'critical' || insight.severity === 'warning') {
         await NotificationRepository.insert({
@@ -253,12 +272,13 @@ export const InsightService = {
   },
 
   generateSync(
-    transactions: Array<{ date: string; amount: number; categoryId?: number; sourceNotification?: string }>,
+    allTransactions: Array<{ date: string; amount: number; type?: string; categoryId?: number; sourceNotification?: string }>,
     categories:   Array<{ id: number; name: string; icon?: string; color: string }>,
   ): Insight[] {
     const insights: Insight[] = [];
     const cur  = now();
     const prev = prevMonth(cur.year, cur.month);
+    const transactions = allTransactions.filter(t => t.type !== 'adjustment');
 
     const isCurMonth  = (d: Date) => d.getFullYear() === cur.year  && d.getMonth() + 1 === cur.month;
     const isPrevMonth = (d: Date) => d.getFullYear() === prev.year && d.getMonth() + 1 === prev.month;

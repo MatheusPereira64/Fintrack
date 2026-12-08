@@ -85,7 +85,8 @@ export interface CostCenter {
 
 // ─── Transações ────────────────────────────────────────────────────────────────
 
-export type TransactionType = 'income' | 'expense' | 'transfer';
+/** adjustment: conciliação de saldo; mexe no saldo, mas não conta como receita nem despesa. */
+export type TransactionType = 'income' | 'expense' | 'transfer' | 'adjustment';
 
 export interface Transaction {
   id: number;
@@ -260,6 +261,8 @@ export interface UserSettings {
   onboardingCompleted: boolean;
   notificationPermissionGranted: boolean;
   biometricEnabled: boolean;
+  /** Lembrete de vencimento da fatura dos cartões. */
+  billRemindersEnabled?: boolean;
   userName?: string;
 }
 

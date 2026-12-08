@@ -38,6 +38,17 @@ Tudo fica no SQLite do próprio celular; o app só acessa a internet para procur
 - **Restaurar:** no mesmo menu, ou já na primeira tela do onboarding, escolha o arquivo do backup. Os dados do aparelho são substituídos pelos do backup.
 - **Bloqueio do app:** em *Backup e Segurança*, ative o bloqueio para pedir digital, rosto ou o PIN do aparelho ao abrir o app e ao voltar para ele depois de um minuto fora.
 
+## Planejamento
+
+- **Quanto posso gastar hoje:** com um limite de gastos do mês definido, o início mostra quanto sobra por dia até o fim do mês.
+- **Parcelas futuras:** o início mostra quanto das compras parceladas já está comprometido nos próximos 3 meses.
+- **Patrimônio líquido:** o saldo total desconta a fatura dos cartões; em *Contas* há a evolução dos últimos 6 meses.
+- **Assinaturas:** em *Mais → Assinaturas*, o app lista cobranças que se repetem todo mês e avisa quando uma fica mais cara.
+- **Categorias que aprendem:** ao corrigir a categoria de uma transação, as próximas com a mesma descrição já entram nela.
+- **Lembrete de fatura:** em *Configurações → Notificações*, avisa 3 dias antes e no dia do vencimento de cada cartão.
+- **Widget:** adicione o widget do FinTrack na tela inicial do Android para ver o resultado do mês e lançar uma transação.
+- **Resumo do mês:** o botão de compartilhar no início gera uma imagem com o resultado do mês.
+
 ## Como funciona
 
 1. O app solicita permissão de **Acesso a Notificações** do Android

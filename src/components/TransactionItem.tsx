@@ -28,9 +28,18 @@ export const TransactionItem = memo(function TransactionItem({
   const getCategoryById = useCategoryStore(s => s.getCategoryById);
   const category  = transaction.categoryId ? getCategoryById(transaction.categoryId) : undefined;
   const isIncome  = transaction.amount > 0;
-  const amtColor  = isIncome ? colors.income : colors.expense;
-  const catIcon   = resolveCategoryIcon(category?.name ?? category?.icon, isIncome ? 'income' : 'expense');
-  const catColor  = category?.color ?? colors.primary;
+  const isAdjustment = transaction.type === 'adjustment';
+  // Ajuste de saldo não é receita nem despesa: aparece neutro.
+  const amtColor  = isAdjustment ? colors.textSecondary : isIncome ? colors.income : colors.expense;
+  const catIcon   = isAdjustment
+    ? 'refresh'
+    : resolveCategoryIcon(category?.name ?? category?.icon, isIncome ? 'income' : 'expense');
+  const catColor  = isAdjustment ? colors.textSecondary : category?.color ?? colors.primary;
+  const metaParts = [
+    isAdjustment ? t('transactionItem.adjustment') : category?.name,
+    transaction.bankName,
+    showDate ? formatDate(transaction.date, 'short') : undefined,
+  ].filter(Boolean);
 
   const handlePress = useCallback(() => onPress?.(transaction), [onPress, transaction]);
 
@@ -62,23 +71,14 @@ export const TransactionItem = memo(function TransactionItem({
           >
             {transaction.description}
           </Text>
-          <View style={styles.meta}>
-            {category && (
-              <Text style={[typography.styles.caption, { color: colors.textSecondary }]}>
-                {category.name}
-              </Text>
-            )}
-            {transaction.bankName && (
-              <Text style={[typography.styles.caption, { color: colors.textTertiary }]}>
-                {category ? ` · ${transaction.bankName}` : transaction.bankName}
-              </Text>
-            )}
-            {showDate && (
-              <Text style={[typography.styles.caption, { color: colors.textTertiary }]}>
-                {` · ${formatDate(transaction.date, 'short')}`}
-              </Text>
-            )}
-          </View>
+          {metaParts.length > 0 && (
+            <Text
+              style={[typography.styles.caption, { color: colors.textSecondary, marginTop: 2 }]}
+              numberOfLines={1}
+            >
+              {metaParts.join(' · ')}
+            </Text>
+          )}
         </View>
 
         <View style={styles.right}>
@@ -119,7 +119,6 @@ const styles = StyleSheet.create({
   container:  { flexDirection: 'row', alignItems: 'center' },
   iconWrap:   { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   info:       { flex: 1, marginRight: 8 },
-  meta:       { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
   right:      { alignItems: 'flex-end', gap: 4 },
   autoBadge:  { borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
 });

@@ -128,6 +128,7 @@ export function MoreMenuScreen({ navigation }: any) {
         { icon: 'goal',     label: t('moreMenu.goals'),    subtitle: t('moreMenu.goalsSubtitle'),    route: 'Goals',    color: '#059669' },
         { icon: 'budget',   label: t('moreMenu.budgets'),  subtitle: t('moreMenu.budgetsSubtitle'),  route: 'Budget',   color: '#D97706' },
         { icon: 'insights', label: t('moreMenu.insights'), subtitle: t('moreMenu.insightsSubtitle'), route: 'Insights', color: '#7C3AED' },
+        { icon: 'repeat',   label: t('moreMenu.subscriptions'), subtitle: t('moreMenu.subscriptionsSubtitle'), route: 'Subscriptions', color: '#DB2777' },
       ],
     },
     {

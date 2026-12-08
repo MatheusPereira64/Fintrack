@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Account, InsertAccount } from '../models/types';
 import { AccountRepository } from '../database/repositories/AccountRepository';
 import {
+  computeNetWorth,
   reconcileAccountBalance,
   setInformedBalance,
 } from '../services/AccountBalanceService';
@@ -9,7 +10,9 @@ import { invalidateAccountCache } from '../services/accountCache';
 
 interface AccountState {
   accounts:     Account[];
+  /** Patrimônio líquido: contas menos a dívida dos cartões. */
   totalBalance: number;
+  cardDebt:     number;
   isLoading:    boolean;
   error:        string | null;
 
@@ -25,16 +28,17 @@ interface AccountState {
 export const useAccountStore = create<AccountState>((set, get) => ({
   accounts:     [],
   totalBalance: 0,
+  cardDebt:     0,
   isLoading:    false,
   error:        null,
 
   loadAccounts: async () => {
     set({ isLoading: true, error: null });
     try {
-      const accounts     = await AccountRepository.findAll();
-      const totalBalance = await AccountRepository.totalBalance();
+      const accounts = await AccountRepository.findAll();
+      const { total, cardDebt } = computeNetWorth(accounts);
       invalidateAccountCache();
-      set({ accounts, totalBalance, isLoading: false });
+      set({ accounts, totalBalance: total, cardDebt, isLoading: false });
     } catch (e) {
       set({ error: String(e), isLoading: false });
     }
@@ -61,8 +65,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   refreshTotalBalance: async () => {
-    const totalBalance = await AccountRepository.totalBalance();
-    set({ totalBalance });
+    const { total, cardDebt } = computeNetWorth(await AccountRepository.findAll());
+    set({ totalBalance: total, cardDebt });
   },
 
   reconcileBalance: async (id, targetInformedBalance) => {

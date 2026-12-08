@@ -103,8 +103,9 @@ export function TransactionsScreen({ navigation }: any) {
     let list = [...(historyResults ?? transactions)];
 
     // Tipo
-    if (typeFilter === 'income')  list = list.filter(tx => tx.amount > 0);
-    if (typeFilter === 'expense') list = list.filter(tx => tx.amount < 0);
+    // Ajustes de saldo não são receita nem despesa: só aparecem em "Todas".
+    if (typeFilter === 'income')  list = list.filter(tx => tx.amount > 0 && tx.type !== 'adjustment');
+    if (typeFilter === 'expense') list = list.filter(tx => tx.amount < 0 && tx.type !== 'adjustment');
 
     // Busca textual
     if (search.trim()) {

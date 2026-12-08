@@ -18,6 +18,7 @@ import { useCategoryStore }     from '../../../store/categoryStore';
 import { Transaction, TransactionType } from '../../../models/types';
 import { formatDate, parseLocalISODate, toLocalISODate } from '../../../utils/date';
 import { onColor } from '../../../utils/contrast';
+import { TransactionRepository } from '../../../database/repositories/TransactionRepository';
 
 const TYPES: Array<{ key: TransactionType; labelKey: string; icon: AppIconName }> = [
   { key: 'expense', labelKey: 'addTransaction.expense', icon: 'expense' },
@@ -42,7 +43,11 @@ export function AddTransactionScreen({ navigation, route }: Props) {
   const loadAccounts      = useAccountStore(s => s.loadAccounts);
   const categories        = useCategoryStore(s => s.categories);
 
-  const [type,        setType]        = useState<TransactionType>(existing?.type ?? 'expense');
+  // Ajuste de saldo é editado como receita/despesa pelo sinal, mas continua sendo ajuste.
+  const isAdjustment = existing?.type === 'adjustment';
+  const [type,        setType]        = useState<TransactionType>(
+    isAdjustment ? (existing!.amount < 0 ? 'expense' : 'income') : existing?.type ?? 'expense',
+  );
   const [amount,      setAmount]      = useState(existing ? Math.abs(existing.amount).toFixed(2).replace('.', ',') : '');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [accountId,   setAccountId]   = useState<number | undefined>(existing?.accountId ?? accounts[0]?.id);
@@ -76,6 +81,26 @@ export function AddTransactionScreen({ navigation, route }: Props) {
     if (selected) setDate(toLocalISODate(selected));
   };
 
+  /** Depois de escolher a categoria, oferece aplicá-la às transações iguais ainda sem categoria. */
+  const offerApplyToSimilar = useCallback(async (catId: number) => {
+    const similar = await TransactionRepository.findUncategorizedLike(description.trim(), existing?.id).catch(() => []);
+    if (similar.length === 0) return;
+    const categoryName = categories.find(c => c.id === catId)?.name ?? '';
+    Alert.alert(
+      t('addTransaction.applyRuleTitle'),
+      t('addTransaction.applyRuleMessage', { count: similar.length, description: description.trim(), category: categoryName }),
+      [
+        { text: t('addTransaction.applyRuleSkip'), style: 'cancel' },
+        {
+          text: t('addTransaction.applyRuleConfirm'),
+          onPress: async () => {
+            for (const tx of similar) await updateTransaction(tx.id, { categoryId: catId });
+          },
+        },
+      ],
+    );
+  }, [categories, description, existing?.id, t, updateTransaction]);
+
   const handleSave = useCallback(async () => {
     if (!isValid) {
       Alert.alert(t('common.warning'), t('addTransaction.validationError'));
@@ -103,7 +128,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
         await updateTransaction(existing.id, {
           accountId,
           amount: finalAmount, description: description.trim(),
-          categoryId, date, type, isRecurring,
+          categoryId, date, type: isAdjustment ? 'adjustment' : type, isRecurring,
           installmentCurrent: showInstallments ? instCurrent : null,
           installmentTotal: showInstallments ? instTotal : null,
         });
@@ -123,6 +148,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
       // Saldos das contas mudam ao lançar, editar valor ou trocar de conta.
       await loadAccounts();
       navigation.goBack();
+      if (categoryId != null && !isAdjustment) offerApplyToSimilar(categoryId);
     } catch {
       Alert.alert(t('common.error'), t('addTransaction.saveError'));
     } finally {
@@ -131,7 +157,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
   }, [
     existing, isValid, parsedAmount, type, description, categoryId, date, accountId,
     isRecurring, showInstallments, installmentCurrent, installmentTotal,
-    addTransaction, updateTransaction, loadAccounts, navigation, t,
+    addTransaction, updateTransaction, loadAccounts, navigation, t, isAdjustment, offerApplyToSimilar,
   ]);
 
   const filteredCategories = useMemo(() =>

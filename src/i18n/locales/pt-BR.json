@@ -184,15 +184,19 @@
     "yourAccounts": "Suas contas",
     "manage": "Gerenciar →",
     "addFirstTransaction": "Adicionar transação",
-    "seeAllInsights": "Ver todos →"
+    "seeAllInsights": "Ver todos →",
+    "monitorOffTitle": "Monitoramento desligado",
+    "monitorOffHint": "Ative o acesso às notificações para registrar Pix e compras sozinho.",
+    "monitorOffAction": "Ativar"
   },
   "balanceCard": {
-    "totalWealth": "Patrimônio total",
+    "totalWealth": "Patrimônio líquido",
     "income": "Receitas",
     "expense": "Despesas",
     "balance": "Saldo",
     "transactionCount": "{{count}} transação no mês",
-    "transactionCountPlural": "{{count}} transações no mês"
+    "transactionCountPlural": "{{count}} transações no mês",
+    "cardDebt": "já descontados {{amount}} de cartões"
   },
   "financeSnapshot": {
     "title": "Controle financeiro",
@@ -274,7 +278,8 @@
       "creditCard": "Cartão",
       "investment": "Investimentos",
       "wallet": "Carteira"
-    }
+    },
+    "netWorthSubtitle": "Patrimônio líquido: {{amount}}"
   },
   "accountCard": {
     "types": {
@@ -346,7 +351,9 @@
     "recurring": "Recorrente",
     "installment": "Parcela",
     "installmentOf": "{{current}} de {{total}}",
-    "originalNotification": "Notificação original"
+    "originalNotification": "Notificação original",
+    "adjustment": "Ajuste de saldo",
+    "adjustmentHint": "Corrige o saldo da conta. Não entra nas receitas, despesas nem médias do mês."
   },
   "addTransaction": {
     "editTitle": "Editar transação",
@@ -373,7 +380,11 @@
     "date": "Data",
     "noAccountsTitle": "Nenhuma conta cadastrada",
     "noAccountsHint": "Crie uma conta para registrar esta transação.",
-    "goToAccounts": "Criar conta"
+    "goToAccounts": "Criar conta",
+    "applyRuleTitle": "Aplicar às parecidas?",
+    "applyRuleMessage": "Há {{count}} transações \"{{description}}\" sem categoria. Quer marcar todas como {{category}}? As próximas já entram assim.",
+    "applyRuleSkip": "Agora não",
+    "applyRuleConfirm": "Aplicar"
   },
   "swipeableTransaction": {
     "deleteTitle": "Excluir transação",
@@ -381,7 +392,8 @@
   },
   "transactionItem": {
     "auto": "auto",
-    "installment": "{{current}}/{{total}}"
+    "installment": "{{current}}/{{total}}",
+    "adjustment": "Ajuste de saldo"
   },
   "accountCredit": {
     "title": "Fatura e parcelas",
@@ -498,7 +510,9 @@
     "version": "FinTrack v{{version}} · Monitor Financeiro Inteligente",
     "sectionPlanning": "Planejamento",
     "sectionNotifications": "Notificações do banco",
-    "sectionApp": "Aplicativo"
+    "sectionApp": "Aplicativo",
+    "subscriptions": "Assinaturas",
+    "subscriptionsSubtitle": "Cobranças que se repetem todo mês"
   },
   "settings": {
     "title": "Configurações",
@@ -672,7 +686,9 @@
     "noIncomeMonthDescription": "Nenhuma receita registrada este mês.",
     "categoryConcentrationShortTitle": "{{name}} concentra gastos",
     "categoryConcentrationShortDescription": "{{name}} representa {{percent}}% das despesas.",
-    "noCategory": "Sem categoria"
+    "noCategory": "Sem categoria",
+    "subscriptionUpTitle": "{{name}} ficou mais cara",
+    "subscriptionUpDescription": "A cobrança passou de {{from}} para {{to}}."
   },
   "closeButton": {
     "accessibilityLabel": "Fechar"
@@ -799,5 +815,59 @@
     "new": "novo",
     "fromTo": "{{previous}} → {{current}}",
     "rowA11y": "{{name}}: {{current}} neste mês, {{previous}} no mês anterior"
+  },
+  "subscriptions": {
+    "title": "Assinaturas",
+    "monthlyTotal": "Total por mês",
+    "yearlyTotal": "{{amount}} por ano",
+    "emptyTitle": "Nenhuma assinatura encontrada",
+    "emptyHint": "O FinTrack procura cobranças com valor parecido em pelo menos 3 dos últimos {{months}} meses.",
+    "meta": "Cobrada em {{months}} meses · última em {{date}}",
+    "increased": "Subiu (era {{from}})"
+  },
+  "spendToday": {
+    "title": "Você pode gastar hoje",
+    "overTitle": "Limite do mês estourado em",
+    "setLimitTitle": "Quanto posso gastar hoje?",
+    "setLimitHint": "Defina um limite de gastos do mês para ver quanto sobra por dia.",
+    "editLimit": "Editar limite do mês",
+    "hint": "Sobram {{remaining}} para {{days}} dias, de um limite de {{limit}}.",
+    "overHint": "Você já passou do limite de {{limit}} deste mês."
+  },
+  "upcomingInstallments": {
+    "title": "Parcelas dos próximos meses",
+    "subtitle": "Compras parceladas que já estão comprometidas"
+  },
+  "netWorth": {
+    "title": "Patrimônio líquido",
+    "breakdown": "{{assets}} em contas − {{debt}} em cartões",
+    "noDebt": "Sem dívidas de cartão no momento",
+    "changeUp": "+{{amount}} nos últimos {{months}} meses (estimativa)",
+    "changeDown": "−{{amount}} nos últimos {{months}} meses (estimativa)"
+  },
+  "monthSummary": {
+    "open": "Compartilhar resumo do mês",
+    "title": "Resumo do mês",
+    "share": "Compartilhar imagem",
+    "shareTitle": "Meu mês no FinTrack: {{month}}",
+    "heading": "Resultado de {{month}}",
+    "saved": "Guardou {{percent}} do que entrou",
+    "overspent": "Gastou mais do que entrou",
+    "topCategories": "Onde mais gastou"
+  },
+  "reminders": {
+    "channel": "Lembretes de fatura",
+    "setting": "Lembrete de vencimento da fatura",
+    "settingSubtitle": "Avisa 3 dias antes e no dia do vencimento",
+    "permissionDenied": "Permita as notificações do FinTrack nas configurações do Android para receber os lembretes.",
+    "beforeTitle": "Fatura do {{name}} vence em breve",
+    "beforeBody": "Faltam {{days}} dias para o vencimento (dia {{day}}).",
+    "beforeBodyAmount": "Faltam {{days}} dias para o vencimento (dia {{day}}). Fatura: {{amount}}.",
+    "dueTitle": "Fatura do {{name}} vence hoje",
+    "dueBody": "Pague hoje para evitar juros e multa."
+  },
+  "widget": {
+    "title": "Resultado de {{month}}",
+    "add": "+ Lançar"
   }
 }

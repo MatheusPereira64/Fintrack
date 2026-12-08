@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { CategoryRuleRepository } from '../database/repositories/CategoryRuleRepository';
 import { Transaction, InsertTransaction } from '../models/types';
 import {
   TransactionRepository,
@@ -116,6 +117,10 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
 
   addTransaction: async (data) => {
     const tx = await TransactionRepository.insert(data);
+    // Lançamento manual com categoria ensina a categoria dessa descrição.
+    if (data.categoryId != null && !data.sourceNotification) {
+      await CategoryRuleRepository.learn(data.description, data.categoryId).catch(() => undefined);
+    }
     const { currentMonth } = get();
     if (tx.date.startsWith(`${currentMonth.year}-${String(currentMonth.month).padStart(2, '0')}`)) {
       set(state => ({ transactions: [tx, ...state.transactions] }));

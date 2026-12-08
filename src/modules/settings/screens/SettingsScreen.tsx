@@ -23,6 +23,7 @@ import { AppLanguage } from '../../../models/types';
 import appPackage from '../../../../package.json';
 import { useBackupActions } from '../../../hooks/useBackupActions';
 import { DeviceService } from '../../../services/DeviceService';
+import { ReminderService } from '../../../services/ReminderService';
 
 import { Share, NativeModules, Linking, ActivityIndicator } from 'react-native';
 
@@ -236,6 +237,14 @@ export function SettingsScreen({ navigation }: any) {
     DeviceService.canAuthenticate().then(setLockAvailable);
   }, []);
 
+  const handleToggleReminders = useCallback(async (enable: boolean) => {
+    if (enable && !(await ReminderService.requestPermission())) {
+      Alert.alert(t('reminders.setting'), t('reminders.permissionDenied'));
+      return;
+    }
+    await updateSettings({ billRemindersEnabled: enable });
+  }, [t, updateSettings]);
+
   const handleToggleLock = useCallback(async (enable: boolean) => {
     if (!enable) {
       await updateSettings({ biometricEnabled: false });
@@ -355,7 +364,21 @@ export function SettingsScreen({ navigation }: any) {
               icon="bank" title={t('settings.monitoredBanks')}
               subtitle={t('settings.monitoredBanksSubtitle')}
               onPress={() => {}}
+            />
+            <SettingsRow
+              icon="calendar" title={t('reminders.setting')}
+              subtitle={t('reminders.settingSubtitle')}
+              onPress={() => { void handleToggleReminders(!settings.billRemindersEnabled); }}
               last
+              right={
+                <Switch
+                  value={!!settings.billRemindersEnabled}
+                  onValueChange={v => { void handleToggleReminders(v); }}
+                  trackColor={{ false: colors.borderLight, true: `${colors.primary}60` }}
+                  thumbColor={settings.billRemindersEnabled ? colors.primary : colors.border}
+                  accessibilityLabel={t('reminders.setting')}
+                />
+              }
             />
           </SettingsGroup>
         </Animated.View>

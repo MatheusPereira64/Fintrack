@@ -7,6 +7,7 @@ import { useTranslation }  from 'react-i18next';
 import { useTheme }        from '../../../hooks/useTheme';
 import { useAccountStore } from '../../../store/accountStore';
 import { AccountCard }     from '../../../components/AccountCard';
+import { NetWorthCard }    from '../components/NetWorthCard';
 import { AppHeader }       from '../../../components/AppHeader';
 import { AppButton }       from '../../../components/AppButton';
 import { Icon }            from '../../../components/Icon';
@@ -54,6 +55,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
   const { colors, spacing, borderRadius, typography } = useTheme();
   const accounts         = useAccountStore(s => s.accounts);
   const totalBalance     = useAccountStore(s => s.totalBalance);
+  const cardDebt         = useAccountStore(s => s.cardDebt);
   const isLoading        = useAccountStore(s => s.isLoading);
   const loadAccounts     = useAccountStore(s => s.loadAccounts);
   const addAccount       = useAccountStore(s => s.addAccount);
@@ -542,7 +544,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AppHeader
         title={t('accounts.title')}
-        subtitle={t('accounts.totalSubtitle', { amount: formatCurrency(totalBalance) })}
+        subtitle={t('accounts.netWorthSubtitle', { amount: formatCurrency(totalBalance) })}
         actions={[{ icon: 'add', onPress: () => openCreate(), color: colors.primary }]}
       />
 
@@ -553,15 +555,20 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
         refreshing={isLoading}
         onRefresh={loadAccounts}
         ListHeaderComponent={
-          Platform.OS === 'android' && accounts.length > 0 ? (
-            <AppButton
-              label={t('accounts.detectBanks')}
-              variant="secondary"
-              icon="bank"
-              onPress={handleDetect}
-              fullWidth
-              style={{ marginBottom: spacing.md }}
-            />
+          accounts.length > 0 ? (
+            <>
+              <NetWorthCard total={totalBalance} cardDebt={cardDebt} refreshKey={accounts} />
+              {Platform.OS === 'android' && (
+                <AppButton
+                  label={t('accounts.detectBanks')}
+                  variant="secondary"
+                  icon="bank"
+                  onPress={handleDetect}
+                  fullWidth
+                  style={{ marginBottom: spacing.md }}
+                />
+              )}
+            </>
           ) : null
         }
         ListEmptyComponent={

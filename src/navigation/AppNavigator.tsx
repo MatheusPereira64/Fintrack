@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { createNativeStackNavigator }     from '@react-navigation/native-stack';
 import { createBottomTabNavigator }        from '@react-navigation/bottom-tabs';
-import { NavigationContainer, getFocusedRouteNameFromRoute, RouteProp } from '@react-navigation/native';
+import { NavigationContainer, getFocusedRouteNameFromRoute, RouteProp, LinkingOptions } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme }        from '../hooks/useTheme';
@@ -38,7 +38,25 @@ import { ExportScreen }          from '../modules/settings/screens/ExportScreen'
 import { MoreMenuScreen }        from '../modules/settings/screens/MoreMenuScreen';
 import { CategoriesScreen }     from '../modules/categories/screens/CategoriesScreen';
 import { ImportScreen }         from '../modules/settings/screens/ImportScreen';
+import { SubscriptionsScreen } from '../modules/subscriptions/screens/SubscriptionsScreen';
 import { onColor } from '../utils/contrast';
+
+/** fintrack://add (atalho do widget) abre o formulário de nova transação. */
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['fintrack://'],
+  config: {
+    screens: {
+      App: {
+        screens: {
+          Transactions: {
+            initialRouteName: 'TransactionsList',
+            screens: { AddTransaction: 'add' },
+          },
+        },
+      },
+    },
+  },
+};
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab       = createBottomTabNavigator<AppTabParamList>();
@@ -77,6 +95,7 @@ function MoreNavigator() {
       <MoreStack.Screen name="Goals"         component={GoalsScreen} />
       <MoreStack.Screen name="Budget"        component={BudgetScreen} />
       <MoreStack.Screen name="Insights"      component={InsightsScreen} />
+      <MoreStack.Screen name="Subscriptions" component={SubscriptionsScreen} />
       <MoreStack.Screen name="Notifications" component={NotificationsScreen} />
       <MoreStack.Screen name="ReviewQueue"   component={ReviewQueueScreen} />
       <MoreStack.Screen name="ReviewDetail"  component={ReviewDetailScreen} />
@@ -194,7 +213,7 @@ export function AppNavigator() {
 
   return (
     <>
-      <NavigationContainer>
+      <NavigationContainer linking={linking}>
         <RootStack.Navigator screenOptions={{ headerShown: false }}>
           {!onboardingCompleted ? (
             <RootStack.Screen name="Onboarding" component={OnboardingScreen} />

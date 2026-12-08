@@ -184,15 +184,19 @@
     "yourAccounts": "Your accounts",
     "manage": "Manage →",
     "addFirstTransaction": "Add transaction",
-    "seeAllInsights": "See all →"
+    "seeAllInsights": "See all →",
+    "monitorOffTitle": "Monitoring is off",
+    "monitorOffHint": "Turn on notification access to record transfers and purchases automatically.",
+    "monitorOffAction": "Turn on"
   },
   "balanceCard": {
-    "totalWealth": "Total net worth",
+    "totalWealth": "Net worth",
     "income": "Income",
     "expense": "Expenses",
     "balance": "Balance",
     "transactionCount": "{{count}} transaction this month",
-    "transactionCountPlural": "{{count}} transactions this month"
+    "transactionCountPlural": "{{count}} transactions this month",
+    "cardDebt": "{{amount}} of card debt already deducted"
   },
   "financeSnapshot": {
     "title": "Financial control",
@@ -274,7 +278,8 @@
       "creditCard": "Card",
       "investment": "Investments",
       "wallet": "Wallet"
-    }
+    },
+    "netWorthSubtitle": "Net worth: {{amount}}"
   },
   "accountCard": {
     "types": {
@@ -346,7 +351,9 @@
     "recurring": "Recurring",
     "installment": "Installment",
     "installmentOf": "{{current}} of {{total}}",
-    "originalNotification": "Original notification"
+    "originalNotification": "Original notification",
+    "adjustment": "Balance adjustment",
+    "adjustmentHint": "Corrects the account balance. Not counted as income, expense or in monthly averages."
   },
   "addTransaction": {
     "editTitle": "Edit transaction",
@@ -373,7 +380,11 @@
     "date": "Date",
     "noAccountsTitle": "No accounts yet",
     "noAccountsHint": "Create an account to record this transaction.",
-    "goToAccounts": "Create account"
+    "goToAccounts": "Create account",
+    "applyRuleTitle": "Apply to similar ones?",
+    "applyRuleMessage": "There are {{count}} \"{{description}}\" transactions without a category. Mark them all as {{category}}? New ones will come in that way.",
+    "applyRuleSkip": "Not now",
+    "applyRuleConfirm": "Apply"
   },
   "swipeableTransaction": {
     "deleteTitle": "Delete transaction",
@@ -381,7 +392,8 @@
   },
   "transactionItem": {
     "auto": "auto",
-    "installment": "{{current}}/{{total}}"
+    "installment": "{{current}}/{{total}}",
+    "adjustment": "Balance adjustment"
   },
   "accountCredit": {
     "title": "Invoice & installments",
@@ -498,7 +510,9 @@
     "version": "FinTrack v{{version}} · Smart Financial Monitor",
     "sectionPlanning": "Planning",
     "sectionNotifications": "Bank notifications",
-    "sectionApp": "App"
+    "sectionApp": "App",
+    "subscriptions": "Subscriptions",
+    "subscriptionsSubtitle": "Charges that repeat every month"
   },
   "settings": {
     "title": "Settings",
@@ -672,7 +686,9 @@
     "noIncomeMonthDescription": "No income recorded this month.",
     "categoryConcentrationShortTitle": "{{name}} concentrates spending",
     "categoryConcentrationShortDescription": "{{name}} is {{percent}}% of expenses.",
-    "noCategory": "No category"
+    "noCategory": "No category",
+    "subscriptionUpTitle": "{{name}} got more expensive",
+    "subscriptionUpDescription": "The charge went from {{from}} to {{to}}."
   },
   "closeButton": {
     "accessibilityLabel": "Close"
@@ -799,5 +815,59 @@
     "new": "new",
     "fromTo": "{{previous}} → {{current}}",
     "rowA11y": "{{name}}: {{current}} this month, {{previous}} last month"
+  },
+  "subscriptions": {
+    "title": "Subscriptions",
+    "monthlyTotal": "Total per month",
+    "yearlyTotal": "{{amount}} per year",
+    "emptyTitle": "No subscriptions found",
+    "emptyHint": "FinTrack looks for charges with similar amounts in at least 3 of the last {{months}} months.",
+    "meta": "Charged in {{months}} months · last on {{date}}",
+    "increased": "Went up (was {{from}})"
+  },
+  "spendToday": {
+    "title": "You can spend today",
+    "overTitle": "Monthly limit exceeded by",
+    "setLimitTitle": "How much can I spend today?",
+    "setLimitHint": "Set a monthly spending limit to see how much is left per day.",
+    "editLimit": "Edit monthly limit",
+    "hint": "{{remaining}} left for {{days}} days, out of a {{limit}} limit.",
+    "overHint": "You are already over this month's {{limit}} limit."
+  },
+  "upcomingInstallments": {
+    "title": "Installments in the coming months",
+    "subtitle": "Installment purchases already committed"
+  },
+  "netWorth": {
+    "title": "Net worth",
+    "breakdown": "{{assets}} in accounts − {{debt}} on cards",
+    "noDebt": "No card debt right now",
+    "changeUp": "+{{amount}} in the last {{months}} months (estimate)",
+    "changeDown": "−{{amount}} in the last {{months}} months (estimate)"
+  },
+  "monthSummary": {
+    "open": "Share month summary",
+    "title": "Month summary",
+    "share": "Share image",
+    "shareTitle": "My month on FinTrack: {{month}}",
+    "heading": "{{month}} result",
+    "saved": "Saved {{percent}} of what came in",
+    "overspent": "Spent more than came in",
+    "topCategories": "Where you spent the most"
+  },
+  "reminders": {
+    "channel": "Bill reminders",
+    "setting": "Card bill due reminder",
+    "settingSubtitle": "Notifies 3 days before and on the due date",
+    "permissionDenied": "Allow FinTrack notifications in Android settings to get reminders.",
+    "beforeTitle": "{{name}} bill is due soon",
+    "beforeBody": "{{days}} days until the due date (day {{day}}).",
+    "beforeBodyAmount": "{{days}} days until the due date (day {{day}}). Bill: {{amount}}.",
+    "dueTitle": "{{name}} bill is due today",
+    "dueBody": "Pay today to avoid interest and fees."
+  },
+  "widget": {
+    "title": "{{month}} result",
+    "add": "+ Add"
   }
 }

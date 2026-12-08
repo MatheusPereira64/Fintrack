@@ -14,11 +14,15 @@ import { useSettingsStore }     from '../../../store/settingsStore';
 import { useBudgetStore }       from '../../../store/budgetStore';
 import { NotificationManager, TransactionEvent } from '../../../services/NotificationManager';
 import { InsightService }       from '../../../services/InsightService';
+import { WidgetService }        from '../../../services/WidgetService';
 
 import { BalanceCard }    from '../components/BalanceCard';
 import { SpendingChart }  from '../components/SpendingChart';
 import { CategoryChart }  from '../components/CategoryChart';
 import { FinanceSnapshotCard } from '../components/FinanceSnapshotCard';
+import { SpendTodayCard } from '../components/SpendTodayCard';
+import { UpcomingInstallmentsCard } from '../components/UpcomingInstallmentsCard';
+import { MonthSummarySheet } from '../components/MonthSummarySheet';
 import { CategoryComparisonCard } from '../components/CategoryComparisonCard';
 import { TransactionItem } from '../../../components/TransactionItem';
 import { Icon } from '../../../components/Icon';
@@ -45,6 +49,9 @@ export function DashboardScreen({ navigation }: any) {
 
   const accounts     = useAccountStore(s => s.accounts);
   const totalBalance = useAccountStore(s => s.totalBalance);
+  const cardDebt     = useAccountStore(s => s.cardDebt);
+  const budgetLimit  = useSettingsStore(s => s.settings.budgetLimit);
+  const [showSummary, setShowSummary] = useState(false);
   const loadAccounts = useAccountStore(s => s.loadAccounts);
   const userName     = useSettingsStore(s => s.settings.userName);
   const notifOn      = useSettingsStore(s => s.settings.notificationPermissionGranted);
@@ -118,6 +125,11 @@ export function DashboardScreen({ navigation }: any) {
 
   const canGoNext = useMemo(() => addMonths(currentDate, 1) <= new Date(), [currentDate]);
 
+  // O widget mostra sempre o mês atual: atualiza quando os números desse mês mudam.
+  useEffect(() => {
+    if (!canGoNext) void WidgetService.update(summary, currentDate);
+  }, [canGoNext, summary, currentDate]);
+
   const openAddTransaction = useCallback(() => {
     navigation.navigate('Transactions', { screen: 'AddTransaction', initial: false });
   }, [navigation]);
@@ -189,6 +201,16 @@ export function DashboardScreen({ navigation }: any) {
               {t('dashboard.financialSummary')}
             </Text>
           </View>
+          <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={() => setShowSummary(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('monthSummary.open')}
+            style={[styles.iconChip, { backgroundColor: colors.surfaceVariant, borderRadius: borderRadius.full }]}
+          >
+            <Icon name="share" size={16} color={colors.text} />
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => navigation.navigate('More', { screen: 'Settings', initial: false })}
             hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
@@ -219,10 +241,38 @@ export function DashboardScreen({ navigation }: any) {
               {notifOn ? t('dashboard.active') : t('dashboard.inactive')}
             </Text>
           </TouchableOpacity>
+          </View>
         </View>
+
+        {/* Sem acesso às notificações o app não registra nada sozinho: avisa com destaque. */}
+        {!notifOn && Platform.OS === 'android' && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('More', { screen: 'Settings', initial: false })}
+            accessibilityRole="button"
+            activeOpacity={0.85}
+            style={[styles.monitorBanner, {
+              backgroundColor: `${colors.warning}1A`,
+              borderColor: `${colors.warning}66`,
+              borderRadius: borderRadius.xl,
+              marginHorizontal: spacing.base,
+              marginBottom: spacing.md,
+              padding: spacing.md,
+            }]}
+          >
+            <Icon name="bell" size={20} color={colors.warning} />
+            <View style={{ flex: 1, marginHorizontal: spacing.md }}>
+              <Text style={[typography.styles.titleSmall, { color: colors.text }]}>{t('dashboard.monitorOffTitle')}</Text>
+              <Text style={[typography.styles.bodySmall, { color: colors.textSecondary, marginTop: 2 }]}>
+                {t('dashboard.monitorOffHint')}
+              </Text>
+            </View>
+            <Text style={[typography.styles.labelLarge, { color: colors.warning }]}>{t('dashboard.monitorOffAction')}</Text>
+          </TouchableOpacity>
+        )}
 
         <BalanceCard
           totalBalance={totalBalance}
+          cardDebt={cardDebt}
           income={summary.income}
           expense={summary.expense}
           count={summary.count}
@@ -232,7 +282,18 @@ export function DashboardScreen({ navigation }: any) {
           canGoNext={canGoNext}
         />
 
+        {/* "Quanto posso gastar hoje" só faz sentido no mês corrente. */}
+        {!canGoNext && (
+          <SpendTodayCard
+            limit={budgetLimit}
+            spent={summary.expense}
+            onSetLimit={() => navigation.navigate('More', { screen: 'Preferences', initial: false })}
+          />
+        )}
+
         <FinanceSnapshotCard refreshKey={snapKey} />
+
+        <UpcomingInstallmentsCard refreshKey={snapKey} />
 
         {monthlyTotals.length > 0 && (
           <View style={{ marginTop: spacing.xl }}>
@@ -401,6 +462,18 @@ export function DashboardScreen({ navigation }: any) {
         )}
       </ScrollView>
 
+      <MonthSummarySheet
+        visible={showSummary}
+        onClose={() => setShowSummary(false)}
+        date={currentDate}
+        income={summary.income}
+        expense={summary.expense}
+        categories={categorySpending}
+      />
+
+      {/* Faixa atrás da barra de status: o conteúdo rolado não passa por baixo dos ícones. */}
+      <View pointerEvents="none" style={[styles.statusScrim, { height: safeTop, backgroundColor: colors.background }]} />
+
       {/* Atalho para o lançamento manual */}
       <Pressable
         onPress={openAddTransaction}
@@ -425,6 +498,10 @@ const styles = StyleSheet.create({
   greeting:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   greetingText: { flex: 1, minWidth: 0 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconChip:     { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  monitorBanner: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
+  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5 },
   fab: {
     position: 'absolute', width: FAB_SIZE, height: FAB_SIZE, borderRadius: FAB_SIZE / 2,
     alignItems: 'center', justifyContent: 'center',

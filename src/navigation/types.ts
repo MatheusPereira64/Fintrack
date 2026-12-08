@@ -39,6 +39,7 @@ export type MoreStackParamList = {
   GoalDetail:       { goalId: number };
   Budget:           undefined;
   Insights:         undefined;
+  Subscriptions:    undefined;
   Notifications:    undefined;
   ReviewQueue:      undefined;
   ReviewDetail:     { reviewId: number };

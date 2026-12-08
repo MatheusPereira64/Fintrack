@@ -1,5 +1,7 @@
 import { getDatabase } from '../db';
 import { Transaction, InsertTransaction } from '../../models/types';
+import { CategoryRuleRepository } from './CategoryRuleRepository';
+import { descriptionKey } from '../../utils/descriptionKey';
 
 const TX_COLS = `id, account_id, category_id, cost_center_id, date, amount, description,
   type, is_recurring, installment_current, installment_total,
@@ -155,6 +157,11 @@ export const TransactionRepository = {
 
   async insert(data: InsertTransaction): Promise<Transaction> {
     const db = await getDatabase();
+    // Sem categoria escolhida: usa a que a pessoa já deu a descrições iguais.
+    if (data.categoryId == null && data.type !== 'adjustment') {
+      const learned = await CategoryRuleRepository.find(data.description).catch(() => undefined);
+      if (learned !== undefined) data = { ...data, categoryId: learned };
+    }
     const tags = data.tags?.length ? JSON.stringify(data.tags) : null;
 
     const [r] = await db.executeSql(
@@ -228,6 +235,11 @@ export const TransactionRepository = {
     if (fields.length === 0) return;
     values.push(id);
     await db.executeSql(`UPDATE transactions SET ${fields.join(', ')} WHERE id = ?`, values as any[]);
+
+    // Categoria escolhida à mão vira regra para as próximas transações iguais.
+    if (data.categoryId != null && data.categoryId !== current.categoryId && current.type !== 'adjustment') {
+      await CategoryRuleRepository.learn(data.description ?? current.description, data.categoryId).catch(() => undefined);
+    }
   },
 
   async delete(id: number): Promise<void> {
@@ -249,7 +261,7 @@ export const TransactionRepository = {
       `SELECT
         COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0)    as income,
         COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) as expense
-       FROM transactions WHERE date >= ? AND date < ?`,
+       FROM transactions WHERE date >= ? AND date < ? AND type != 'adjustment'`,
       [start, end],
     );
     const row = r.rows.item(0);
@@ -268,7 +280,7 @@ export const TransactionRepository = {
               SUM(ABS(t.amount)) as total
        FROM transactions t
        LEFT JOIN categories c ON t.category_id = c.id
-       WHERE t.date >= ? AND t.date < ? AND t.amount < 0
+       WHERE t.date >= ? AND t.date < ? AND t.amount < 0 AND t.type != 'adjustment'
        GROUP BY t.category_id ORDER BY total DESC`,
       [start, end],
     );
@@ -297,7 +309,7 @@ export const TransactionRepository = {
               COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) as income,
               COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) as expense
        FROM transactions
-       WHERE date >= ? AND date < ?
+       WHERE date >= ? AND date < ? AND type != 'adjustment'
        GROUP BY y, m`,
       [start, end],
     );
@@ -343,6 +355,69 @@ export const TransactionRepository = {
   },
 
   /** Compras parceladas ainda em aberto (parcela atual < total). */
+  /** Parcelas em aberto de todas as contas (para a projeção dos próximos meses). */
+  async findAllOpenInstallments(limit = 500): Promise<Transaction[]> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT ${TX_COLS} FROM transactions
+       WHERE installment_total IS NOT NULL
+         AND installment_total > 1
+         AND installment_current IS NOT NULL
+         AND installment_current < installment_total
+       ORDER BY date DESC, id DESC
+       LIMIT ?`,
+      [limit],
+    );
+    return collectRows(r);
+  },
+
+  /** Despesas desde uma data (AAAA-MM-DD), sem ajustes, para detectar assinaturas. */
+  async findExpensesSince(start: string, limit = 3000): Promise<Transaction[]> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT ${TX_COLS} FROM transactions
+       WHERE date >= ? AND amount < 0 AND type != 'adjustment'
+       ORDER BY date ASC, id ASC
+       LIMIT ?`,
+      [start, limit],
+    );
+    return collectRows(r);
+  },
+
+  /** Soma de tudo que entrou e saiu (com ajustes) em cada mês desde uma data. */
+  async netFlowByMonth(start: string): Promise<Array<{ year: number; month: number; net: number }>> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT CAST(strftime('%Y', date) AS INTEGER) as y,
+              CAST(strftime('%m', date) AS INTEGER) as m,
+              COALESCE(SUM(amount), 0) as net
+       FROM transactions WHERE date >= ?
+       GROUP BY y, m`,
+      [start],
+    );
+    const rows: Array<{ year: number; month: number; net: number }> = [];
+    for (let i = 0; i < r.rows.length; i++) {
+      const row = r.rows.item(i);
+      rows.push({ year: row.y, month: row.m, net: row.net });
+    }
+    return rows;
+  },
+
+  /** Transações sem categoria com a mesma descrição-chave (para aplicar uma regra nova). */
+  async findUncategorizedLike(description: string, excludeId?: number): Promise<Transaction[]> {
+    const key = descriptionKey(description);
+    if (!key) return [];
+    const firstWord = key.split(' ')[0];
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT ${TX_COLS} FROM transactions
+       WHERE category_id IS NULL AND type != 'adjustment' AND LOWER(description) LIKE ?
+       LIMIT 500`,
+      [`%${firstWord}%`],
+    );
+    return collectRows(r).filter(tx => tx.id !== excludeId && descriptionKey(tx.description) === key);
+  },
+
   async findOpenInstallments(accountId: number, limit = 200): Promise<Transaction[]> {
     const db = await getDatabase();
     const [r] = await db.executeSql(

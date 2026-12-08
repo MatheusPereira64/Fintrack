@@ -10,9 +10,12 @@ import { palette }      from '../../../theme/colors';
 import { Icon }         from '../../../components/Icon';
 import { AnimatedNumber } from '../../../components/AnimatedNumber';
 import { formatMonthYear } from '../../../utils/date';
+import { formatCurrency } from '../../../utils/currency';
 
 interface BalanceCardProps {
   totalBalance: number;
+  /** Dívida dos cartões já descontada do patrimônio. */
+  cardDebt?:    number;
   income:       number;
   expense:      number;
   count:        number;
@@ -23,7 +26,7 @@ interface BalanceCardProps {
 }
 
 export const BalanceCard = memo(function BalanceCard({
-  totalBalance, income, expense, count, currentDate, onPrevMonth, onNextMonth, canGoNext = true,
+  totalBalance, cardDebt = 0, income, expense, count, currentDate, onPrevMonth, onNextMonth, canGoNext = true,
 }: BalanceCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, typography, isDark } = useTheme();
@@ -91,10 +94,15 @@ export const BalanceCard = memo(function BalanceCard({
         </Text>
         <AnimatedNumber
           value={totalBalance}
-          style={[typography.styles.displaySmall, styles.totalBalance]}
+          style={[typography.styles.displaySmall, styles.totalBalance, cardDebt > 0 && styles.totalWithDebt]}
           duration={600}
           fit
         />
+        {cardDebt > 0 && (
+          <Text style={[typography.styles.caption, styles.debt]}>
+            {t('balanceCard.cardDebt', { amount: formatCurrency(cardDebt) })}
+          </Text>
+        )}
 
         <View style={[styles.divider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
 
@@ -165,6 +173,8 @@ const styles = StyleSheet.create({
   monthText:   { color: 'rgba(255,255,255,0.9)' },
   label:       { color: 'rgba(255,255,255,0.7)', marginBottom: 4 },
   totalBalance: { color: '#FFFFFF', marginBottom: 16 },
+  totalWithDebt: { marginBottom: 2 },
+  debt:        { color: 'rgba(255,255,255,0.75)', marginBottom: 16 },
   divider:     { height: 1, marginBottom: 16 },
   metricsRow:  { flexDirection: 'row', alignItems: 'center' },
   metric:      { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 4 },

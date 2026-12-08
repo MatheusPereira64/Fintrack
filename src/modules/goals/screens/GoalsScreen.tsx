@@ -299,6 +299,18 @@ export function GoalsScreen({ navigation }: any) {
             <Text style={[typography.styles.bodySmall, { color: colors.textSecondary, textAlign: 'center', marginTop: spacing.xs }]}>
               {t('goals.noGoalsHint')}
             </Text>
+            <TouchableOpacity
+              onPress={() => { resetForm(); setShowModal(true); }}
+              accessibilityRole="button"
+              style={[styles.btn, {
+                backgroundColor: colors.primary, borderRadius: borderRadius.full,
+                alignSelf: 'center', marginTop: spacing.lg, paddingHorizontal: spacing.xl,
+              }]}
+            >
+              <Text style={[typography.styles.labelLarge, { color: colors.onPrimary, textAlign: 'center' }]}>
+                {t('goals.newGoal')}
+              </Text>
+            </TouchableOpacity>
           </View>
         }
         renderItem={({ item }) => (

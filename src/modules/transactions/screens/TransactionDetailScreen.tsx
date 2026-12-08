@@ -1,16 +1,20 @@
-﻿import React from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Alert,
+  View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../hooks/useTheme';
 import { useTransactionStore } from '../../../store/transactionStore';
 import { useCategoryStore }    from '../../../store/categoryStore';
 import { useAccountStore }     from '../../../store/accountStore';
+import { TransactionRepository } from '../../../database/repositories/TransactionRepository';
 import { formatCurrency }      from '../../../utils/currency';
 import { formatDate } from '../../../utils/date';
+import { resolveCategoryIcon } from '../../../utils/categoryIcon';
 import { AppHeader } from '../../../components/AppHeader';
+import { Icon, AppIconName } from '../../../components/Icon';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
+import { Transaction } from '../../../models/types';
 
 export function TransactionDetailScreen({ route, navigation }: any) {
   const { transactionId } = route.params;
@@ -23,7 +27,21 @@ export function TransactionDetailScreen({ route, navigation }: any) {
   const getCategoryById = useCategoryStore(s => s.getCategoryById);
   const accounts        = useAccountStore(s => s.accounts);
 
-  const transaction = transactions.find(tx => tx.id === transactionId);
+  // A transação pode ser de outro mês (aberta pela busca no histórico):
+  // nesse caso ela não está no store e é lida direto do banco.
+  const fromStore = transactions.find(tx => tx.id === transactionId);
+  const [loaded, setLoaded] = useState<Transaction | null | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    TransactionRepository.findById(transactionId)
+      .then(tx => { if (active) setLoaded(tx); })
+      .catch(() => { if (active) setLoaded(null); });
+    return () => { active = false; };
+    // Recarrega quando o store muda, para refletir uma edição feita a partir daqui.
+  }, [transactionId, transactions]);
+
+  const transaction = fromStore ?? loaded ?? undefined;
   const category    = transaction?.categoryId ? getCategoryById(transaction.categoryId) : undefined;
   const account     = transaction ? accounts.find(a => a.id === transaction.accountId) : undefined;
 
@@ -32,16 +50,31 @@ export function TransactionDetailScreen({ route, navigation }: any) {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <AppHeader title={t('transactionDetail.title')} onBack={() => navigation.goBack()} />
         <View style={styles.notFound}>
-          <Text style={[typography.styles.titleSmall, { color: colors.textSecondary }]}>
-            {t('transactionDetail.notFound')}
-          </Text>
+          {loaded === undefined ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Text style={[typography.styles.titleSmall, { color: colors.textSecondary }]}>
+              {t('transactionDetail.notFound')}
+            </Text>
+          )}
         </View>
       </View>
     );
   }
 
-  const isIncome   = transaction.amount > 0;
-  const amountColor = isIncome ? colors.income : colors.expense;
+  const isAdjustment = transaction.type === 'adjustment';
+  const isIncome     = transaction.amount > 0;
+  const amountColor  = isAdjustment ? colors.text : isIncome ? colors.income : colors.expense;
+  const heroBg       = isAdjustment ? colors.surfaceVariant
+    : isIncome ? colors.incomeBackground : colors.expenseBackground;
+  const heroIcon: AppIconName = isAdjustment
+    ? 'refresh'
+    : resolveCategoryIcon(category?.name ?? category?.icon, isIncome ? 'income' : 'expense');
+  const heroColor = isAdjustment ? colors.textSecondary : category?.color ?? amountColor;
+
+  const typeLabel = isAdjustment
+    ? t('transactionDetail.adjustment')
+    : isIncome ? t('transactionDetail.income') : t('transactionDetail.expense');
 
   const handleDelete = () => {
     Alert.alert(
@@ -61,14 +94,22 @@ export function TransactionDetailScreen({ route, navigation }: any) {
     );
   };
 
-  const DetailRow = ({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) => (
-    <View style={[styles.row, { borderBottomColor: colors.divider, borderBottomWidth: 1, paddingVertical: spacing.md }]}>
+  const DetailRow = ({ label, value, valueColor, last }: {
+    label: string; value: string; valueColor?: string; last?: boolean;
+  }) => (
+    <View style={[styles.row, {
+      borderBottomColor: colors.divider,
+      borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+      paddingVertical: spacing.md,
+    }]}>
       <Text style={[typography.styles.bodyMedium, { color: colors.textSecondary }]}>{label}</Text>
       <Text style={[typography.styles.bodyMedium, { color: valueColor ?? colors.text, textAlign: 'right', flex: 1, marginLeft: spacing.base }]}>
         {value}
       </Text>
     </View>
   );
+
+  const hasInstallment = transaction.installmentCurrent != null && transaction.installmentTotal != null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -89,17 +130,15 @@ export function TransactionDetailScreen({ route, navigation }: any) {
       <ScrollView contentContainerStyle={{ padding: spacing.base, paddingBottom: bottomPad + 40 }}>
         {/* Card principal */}
         <View style={[styles.mainCard, {
-          backgroundColor: isIncome ? colors.incomeBackground : colors.expenseBackground,
+          backgroundColor: heroBg,
           borderRadius: borderRadius['2xl'],
           padding: spacing.xl,
-          alignItems: 'center',
           marginBottom: spacing.xl,
-          ...shadows.md,
         }]}>
-          <Text style={{ fontSize: 48 }}>
-            {category?.icon ?? (isIncome ? '📥' : '💸')}
-          </Text>
-          <Text style={[typography.styles.headlineMedium, { color: amountColor, marginTop: spacing.sm }]}>
+          <View style={[styles.heroIcon, { backgroundColor: `${heroColor}26`, borderRadius: borderRadius.xl }]}>
+            <Icon name={heroIcon} size={32} color={heroColor} />
+          </View>
+          <Text style={[typography.styles.headlineMedium, { color: amountColor, marginTop: spacing.md }]}>
             {isIncome ? '+' : ''}{formatCurrency(transaction.amount)}
           </Text>
           <Text style={[typography.styles.titleSmall, { color: colors.text, marginTop: spacing.xs, textAlign: 'center' }]}>
@@ -107,16 +146,22 @@ export function TransactionDetailScreen({ route, navigation }: any) {
           </Text>
           {transaction.sourceNotification && (
             <View style={[styles.autoBadge, {
-              backgroundColor: colors.primary,
+              backgroundColor: `${colors.primary}22`,
               borderRadius: borderRadius.full,
-              paddingHorizontal: spacing.sm,
+              paddingHorizontal: spacing.md,
               paddingVertical: 4,
               marginTop: spacing.sm,
             }]}>
-              <Text style={[typography.styles.labelSmall, { color: colors.onPrimary }]}>
-                🤖 {t('transactionDetail.autoRegistered')}
+              <Icon name="auto" size={14} color={colors.primary} />
+              <Text style={[typography.styles.labelMedium, { color: colors.primary, marginLeft: 6 }]}>
+                {t('transactionDetail.autoRegistered')}
               </Text>
             </View>
+          )}
+          {isAdjustment && (
+            <Text style={[typography.styles.bodySmall, { color: colors.textSecondary, marginTop: spacing.sm, textAlign: 'center' }]}>
+              {t('transactionDetail.adjustmentHint')}
+            </Text>
           )}
         </View>
 
@@ -124,16 +169,13 @@ export function TransactionDetailScreen({ route, navigation }: any) {
         <View style={[{
           backgroundColor: colors.card,
           borderRadius: borderRadius.xl,
-          padding: spacing.base,
+          paddingHorizontal: spacing.base,
           ...shadows.sm,
         }]}>
-          <DetailRow
-            label={t('transactionDetail.type')}
-            value={isIncome ? `📥 ${t('transactionDetail.income')}` : `📤 ${t('transactionDetail.expense')}`}
-          />
+          <DetailRow label={t('transactionDetail.type')} value={typeLabel} />
           <DetailRow
             label={t('transactionDetail.category')}
-            value={category ? `${category.icon ?? ''} ${category.name}` : t('transactionDetail.noCategory')}
+            value={category ? category.name : t('transactionDetail.noCategory')}
           />
           <DetailRow
             label={t('transactionDetail.account')}
@@ -144,14 +186,16 @@ export function TransactionDetailScreen({ route, navigation }: any) {
           <DetailRow
             label={t('transactionDetail.recurring')}
             value={transaction.isRecurring ? t('common.yes') : t('common.no')}
+            last={!hasInstallment && !transaction.sourceNotification}
           />
-          {transaction.installmentCurrent != null && transaction.installmentTotal != null && (
+          {hasInstallment && (
             <DetailRow
               label={t('transactionDetail.installment')}
               value={t('transactionDetail.installmentOf', {
                 current: transaction.installmentCurrent,
                 total: transaction.installmentTotal,
               })}
+              last={!transaction.sourceNotification}
             />
           )}
           {transaction.sourceNotification && (
@@ -173,14 +217,9 @@ export function TransactionDetailScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   notFound:  { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  backBtn: { padding: 4 },
-  mainCard: {},
-  autoBadge: {},
+  mainCard:  { alignItems: 'center' },
+  heroIcon:  { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
+  autoBadge: { flexDirection: 'row', alignItems: 'center' },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
