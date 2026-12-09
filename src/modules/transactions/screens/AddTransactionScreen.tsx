@@ -441,7 +441,11 @@ export function AddTransactionScreen({ navigation, route }: Props) {
                 />
               </View>
             )}
-            {renderAccountChips(accountId, setAccountId)}
+            {renderAccountChips(accountId, id => {
+              setAccountId(id);
+              // Origem e destino não podem ser a mesma conta: troca o destino para outra.
+              if (id === toAccountId) setToAccountId(accounts.find(a => a.id !== id)?.id);
+            })}
             {isTransfer && accounts.length > 0 && (
               <>
                 <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>

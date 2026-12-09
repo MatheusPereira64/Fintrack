@@ -956,7 +956,7 @@
     "title": "Year in review",
     "previousYear": "Previous year",
     "nextYear": "Next year",
-    "empty": "No transactions in {{year}}.",
+    "empty": "No income or expenses in {{year}}.",
     "saved": "You saved this year",
     "overspent": "Spent more than you earned",
     "savingsRate": "{{rate}} of income left over",

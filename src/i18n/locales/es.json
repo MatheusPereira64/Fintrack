@@ -956,7 +956,7 @@
     "title": "Resumen del año",
     "previousYear": "Año anterior",
     "nextYear": "Año siguiente",
-    "empty": "No hay transacciones en {{year}}.",
+    "empty": "Ningún ingreso ni gasto en {{year}}.",
     "saved": "Ahorraste en el año",
     "overspent": "Gastaste más de lo que ganaste",
     "savingsRate": "Sobró el {{rate}} del ingreso",

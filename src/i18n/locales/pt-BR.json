@@ -956,7 +956,7 @@
     "title": "Retrospectiva do ano",
     "previousYear": "Ano anterior",
     "nextYear": "Próximo ano",
-    "empty": "Nenhuma transação em {{year}}.",
+    "empty": "Nenhuma receita ou despesa em {{year}}.",
     "saved": "Você guardou no ano",
     "overspent": "Gastou além do que ganhou",
     "savingsRate": "{{rate}} da renda sobrou",
