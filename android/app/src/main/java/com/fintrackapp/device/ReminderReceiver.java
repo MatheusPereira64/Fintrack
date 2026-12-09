@@ -16,7 +16,7 @@ import com.fintrackapp.R;
 
 /**
  * Dispara o lembrete agendado pelo DeviceModule (ex.: vencimento da fatura).
- * Os alarmes somem quando o aparelho reinicia; o app os agenda de novo ao abrir.
+ * Os alarmes somem quando o aparelho reinicia; o BootReceiver os reagenda (ReminderStore).
  */
 public class ReminderReceiver extends BroadcastReceiver {
 
@@ -39,6 +39,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         int id = intent.getIntExtra(EXTRA_ID, 0);
         String title = intent.getStringExtra(EXTRA_TITLE);
         String body = intent.getStringExtra(EXTRA_BODY);
+        ReminderStore.forget(context, id);
 
         ensureChannel(context, "Lembretes");
 

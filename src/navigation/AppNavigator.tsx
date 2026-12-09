@@ -38,6 +38,8 @@ import { ExportScreen }          from '../modules/settings/screens/ExportScreen'
 import { MoreMenuScreen }        from '../modules/settings/screens/MoreMenuScreen';
 import { CategoriesScreen }     from '../modules/categories/screens/CategoriesScreen';
 import { ImportScreen }         from '../modules/settings/screens/ImportScreen';
+import { BillsScreen }          from '../modules/bills/screens/BillsScreen';
+import { YearReportScreen }     from '../modules/insights/screens/YearReportScreen';
 import { SubscriptionsScreen } from '../modules/subscriptions/screens/SubscriptionsScreen';
 import { onColor } from '../utils/contrast';
 
@@ -96,6 +98,8 @@ function MoreNavigator() {
       <MoreStack.Screen name="Budget"        component={BudgetScreen} />
       <MoreStack.Screen name="Insights"      component={InsightsScreen} />
       <MoreStack.Screen name="Subscriptions" component={SubscriptionsScreen} />
+      <MoreStack.Screen name="Bills"         component={BillsScreen} />
+      <MoreStack.Screen name="YearReport"    component={YearReportScreen} />
       <MoreStack.Screen name="Notifications" component={NotificationsScreen} />
       <MoreStack.Screen name="ReviewQueue"   component={ReviewQueueScreen} />
       <MoreStack.Screen name="ReviewDetail"  component={ReviewDetailScreen} />

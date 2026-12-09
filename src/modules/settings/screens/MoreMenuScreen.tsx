@@ -127,7 +127,9 @@ export function MoreMenuScreen({ navigation }: any) {
       items: [
         { icon: 'goal',     label: t('moreMenu.goals'),    subtitle: t('moreMenu.goalsSubtitle'),    route: 'Goals',    color: '#059669' },
         { icon: 'budget',   label: t('moreMenu.budgets'),  subtitle: t('moreMenu.budgetsSubtitle'),  route: 'Budget',   color: '#D97706' },
+        { icon: 'boleto',   label: t('moreMenu.bills'),    subtitle: t('moreMenu.billsSubtitle'),    route: 'Bills',    color: '#DC2626' },
         { icon: 'insights', label: t('moreMenu.insights'), subtitle: t('moreMenu.insightsSubtitle'), route: 'Insights', color: '#7C3AED' },
+        { icon: 'calendar', label: t('moreMenu.yearReport'), subtitle: t('moreMenu.yearReportSubtitle'), route: 'YearReport', color: '#0EA5E9' },
         { icon: 'repeat',   label: t('moreMenu.subscriptions'), subtitle: t('moreMenu.subscriptionsSubtitle'), route: 'Subscriptions', color: '#DB2777' },
       ],
     },

@@ -12,9 +12,11 @@ import { BottomSheet }  from '../../../components/BottomSheet';
 import { Icon, AppIconName } from '../../../components/Icon';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
 import { Goal, GoalCategory } from '../../../models/types';
-import { formatCurrency }     from '../../../utils/currency';
+import { formatCurrency, parseAmount } from '../../../utils/currency';
 import { formatDate, parseLocalISODate, toLocalISODate } from '../../../utils/date';
 import { IconButton }         from '../../../components/AppButton';
+import { goalProjection }     from '../../../utils/goalProjection';
+import { formatMonthYear }    from '../../../utils/date';
 
 interface GoalPreset {
   key: GoalCategory;
@@ -64,8 +66,8 @@ function safeFormatDate(value: string, style: 'short' | 'medium'): string {
 }
 
 const GoalCard = memo(function GoalCard({
-  goal, onDelete,
-}: { goal: Goal; onDelete: (id: number) => void }) {
+  goal, onDelete, onDeposit,
+}: { goal: Goal; onDelete: (id: number) => void; onDeposit: (goal: Goal) => void }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, typography } = useTheme();
   const target = finiteAmount(goal.targetAmount);
@@ -75,6 +77,21 @@ const GoalCard = memo(function GoalCard({
   const iconName = resolveGoalIcon(goal);
   const barWidth = progressWidth(current, target);
   const deadlineLabel = goal.deadline ? safeFormatDate(goal.deadline, 'short') : '';
+  const projection = goalProjection({ ...goal, targetAmount: target, currentAmount: current });
+  const done = projection.remaining === 0;
+  let planText = '';
+  let planColor = colors.textSecondary;
+  if (done) {
+    planText = t('goals.planDone');
+    planColor = colors.income;
+  } else if (projection.onTrack === false && projection.neededPerMonth != null) {
+    planText = t('goals.planBehind', { amount: formatCurrency(projection.neededPerMonth) });
+    planColor = colors.warning;
+  } else if (projection.eta) {
+    planText = t('goals.planEta', { date: formatMonthYear(projection.eta) });
+  } else if (projection.neededPerMonth != null) {
+    planText = t('goals.planNeeded', { amount: formatCurrency(projection.neededPerMonth) });
+  }
 
   const confirmDelete = () => {
     Alert.alert(
@@ -144,8 +161,29 @@ const GoalCard = memo(function GoalCard({
             {formatCurrency(current)} {t('goals.of')} {formatCurrency(target)}
           </Text>
           <Text style={[typography.styles.caption, { color: colors.textTertiary }]}>
-            {t('goals.remaining', { amount: formatCurrency(remaining) })}
+            {t('goals.remaining', { amount: formatCurrency(Math.max(0, remaining)) })}
           </Text>
+        </View>
+
+        <View style={[styles.goalFooter, { marginTop: spacing.sm, alignItems: 'center' }]}>
+          <Text style={[typography.styles.caption, { color: planColor, flex: 1, marginRight: spacing.sm }]}>
+            {planText}
+            {goal.monthlyContribution && !done
+              ? `${planText ? ' · ' : ''}${t('goals.perMonth', { amount: formatCurrency(goal.monthlyContribution) })}`
+              : ''}
+          </Text>
+          {!done && (
+            <TouchableOpacity
+              onPress={() => onDeposit(goal)}
+              accessibilityRole="button"
+              accessibilityLabel={t('goals.depositA11y', { title: goal.title })}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={[styles.depositBtn, { backgroundColor: `${goal.color}1F`, borderRadius: borderRadius.full }]}
+            >
+              <Icon name="add" size={14} color={goal.color} />
+              <Text style={[typography.styles.labelMedium, { color: goal.color, marginLeft: 4 }]}>{t('goals.deposit')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </TouchableOpacity>
     </View>
@@ -171,6 +209,10 @@ export function GoalsScreen({ navigation }: any) {
   const [category, setCategory] = useState<GoalCategory>('custom');
   const [icon,     setIcon]     = useState<AppIconName>('goal');
   const [color,    setColor]    = useState(COLORS[0]);
+  const [monthly,  setMonthly]  = useState('');
+  const [depositGoal,   setDepositGoal]   = useState<Goal | null>(null);
+  const [depositAmount, setDepositAmount] = useState('');
+  const addProgress = useGoalStore(s => s.addProgress);
   const [saving,   setSaving]   = useState(false);
 
   useEffect(() => {
@@ -181,7 +223,7 @@ export function GoalsScreen({ navigation }: any) {
     key === 'custom' ? '' : t(`goals.defaultTitles.${key}`);
 
   const resetForm = () => {
-    setTitle(''); setTarget(''); setCurrent(''); setDeadline('');
+    setTitle(''); setTarget(''); setCurrent(''); setDeadline(''); setMonthly('');
     setCategory('custom'); setIcon('goal'); setColor(COLORS[0]);
     setShowDatePicker(false);
   };
@@ -212,6 +254,7 @@ export function GoalsScreen({ navigation }: any) {
   const handleAdd = useCallback(async () => {
     const targetAmt  = parseFloat(target.replace(',', '.'));
     const currentAmt = parseFloat(current.replace(',', '.')) || 0;
+    const monthlyAmt = parseFloat(monthly.replace(',', '.')) || 0;
 
     if (!title.trim() || !targetAmt) {
       Alert.alert(t('common.warning'), t('goals.validationError'));
@@ -227,6 +270,7 @@ export function GoalsScreen({ navigation }: any) {
         category,
         icon,
         color,
+        monthlyContribution: monthlyAmt > 0 ? monthlyAmt : null,
       });
       setShowModal(false);
       resetForm();
@@ -235,7 +279,22 @@ export function GoalsScreen({ navigation }: any) {
     } finally {
       setSaving(false);
     }
-  }, [title, target, current, deadline, category, icon, color, addGoal, t]);
+  }, [title, target, current, deadline, category, icon, color, monthly, addGoal, t]);
+
+  const openDeposit = useCallback((goal: Goal) => {
+    setDepositGoal(goal);
+    setDepositAmount(goal.monthlyContribution ? goal.monthlyContribution.toFixed(2).replace('.', ',') : '');
+  }, []);
+
+  const confirmDeposit = async () => {
+    const value = parseAmount(depositAmount);
+    if (!depositGoal || !(value > 0)) {
+      Alert.alert(t('common.warning'), t('goals.depositInvalid'));
+      return;
+    }
+    await addProgress(depositGoal.id, value);
+    setDepositGoal(null);
+  };
 
   const handleDelete = useCallback((id: number) => { deleteGoal(id); }, [deleteGoal]);
 
@@ -314,9 +373,59 @@ export function GoalsScreen({ navigation }: any) {
           </View>
         }
         renderItem={({ item }) => (
-          <GoalCard goal={item} onDelete={handleDelete} />
+          <GoalCard goal={item} onDelete={handleDelete} onDeposit={openDeposit} />
         )}
       />
+
+      <BottomSheet
+        visible={depositGoal !== null}
+        title={t('goals.depositTitle')}
+        onClose={() => setDepositGoal(null)}
+        footer={
+          <>
+            <TouchableOpacity
+              onPress={() => setDepositGoal(null)}
+              style={[styles.btn, { backgroundColor: colors.surfaceVariant, flex: 1, borderRadius: borderRadius.full }]}
+            >
+              <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, textAlign: 'center' }]}>
+                {t('common.cancel')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={confirmDeposit}
+              style={[styles.btn, { backgroundColor: colors.primary, flex: 1, borderRadius: borderRadius.full }]}
+            >
+              <Text style={[typography.styles.labelLarge, { color: colors.onPrimary, textAlign: 'center' }]}>
+                {t('goals.deposit')}
+              </Text>
+            </TouchableOpacity>
+          </>
+        }
+      >
+        {depositGoal && (
+          <>
+            <Text style={[typography.styles.bodyMedium, { color: colors.text, marginBottom: spacing.md }]}>
+              {t('goals.depositMessage', { title: depositGoal.title })}
+            </Text>
+            <TextInput
+              value={depositAmount}
+              onChangeText={setDepositAmount}
+              placeholder={t('goals.valuePlaceholder')}
+              placeholderTextColor={colors.placeholder}
+              keyboardType="decimal-pad"
+              autoFocus
+              accessibilityLabel={t('goals.depositTitle')}
+              style={[{
+                backgroundColor: colors.inputBackground, borderRadius: borderRadius.lg,
+                padding: spacing.md, color: colors.inputText,
+              }, typography.styles.bodyLarge]}
+            />
+            <Text style={[typography.styles.caption, { color: colors.textTertiary, marginTop: spacing.sm }]}>
+              {t('goals.depositHint')}
+            </Text>
+          </>
+        )}
+      </BottomSheet>
 
       <BottomSheet
         visible={showModal}
@@ -381,6 +490,7 @@ export function GoalsScreen({ navigation }: any) {
           { label: t('goals.goalName'), val: title, setter: setTitle, placeholder: t('goals.goalNamePlaceholder'), numeric: false },
           { label: t('goals.targetAmount'), val: target, setter: setTarget, placeholder: t('goals.valuePlaceholder'), numeric: true },
           { label: t('goals.currentAmount'), val: current, setter: setCurrent, placeholder: t('goals.valuePlaceholder'), numeric: true },
+          { label: t('goals.monthlyContribution'), val: monthly, setter: setMonthly, placeholder: t('goals.valuePlaceholder'), numeric: true },
         ].map((f, i) => (
           <View key={i} style={{ marginBottom: spacing.md }}>
             <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
@@ -477,6 +587,7 @@ export function GoalsScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container:   { flex: 1 },
   goalHeader:  { flexDirection: 'row', alignItems: 'center' },
+  depositBtn:  { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4 },
   goalIcon:    { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   progressFill:  { height: '100%', borderRadius: 3 },

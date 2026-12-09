@@ -28,6 +28,7 @@ import {
 } from '../../../utils/date';
 import { formatCurrency } from '../../../utils/currency';
 import { onColor } from '../../../utils/contrast';
+import { isNeutral } from '../../../utils/transactionKind';
 
 type FilterType  = 'all' | 'income' | 'expense';
 type SortOrder   = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
@@ -104,8 +105,8 @@ export function TransactionsScreen({ navigation }: any) {
 
     // Tipo
     // Ajustes de saldo não são receita nem despesa: só aparecem em "Todas".
-    if (typeFilter === 'income')  list = list.filter(tx => tx.amount > 0 && tx.type !== 'adjustment');
-    if (typeFilter === 'expense') list = list.filter(tx => tx.amount < 0 && tx.type !== 'adjustment');
+    if (typeFilter === 'income')  list = list.filter(tx => tx.amount > 0 && !isNeutral(tx));
+    if (typeFilter === 'expense') list = list.filter(tx => tx.amount < 0 && !isNeutral(tx));
 
     // Busca textual
     if (search.trim()) {

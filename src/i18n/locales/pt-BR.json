@@ -142,7 +142,19 @@
       "health": "Saúde",
       "electronics": "Eletrônicos",
       "purchase": "Compra especial"
-    }
+    },
+    "monthlyContribution": "Guardar por mês (opcional)",
+    "planDone": "Meta atingida!",
+    "planEta": "Nesse ritmo, completa em {{date}}",
+    "planBehind": "Para o prazo, guarde {{amount}}/mês",
+    "planNeeded": "Guarde {{amount}}/mês para o prazo",
+    "perMonth": "{{amount}}/mês",
+    "deposit": "Guardar",
+    "depositA11y": "Guardar dinheiro em {{title}}",
+    "depositTitle": "Guardar na meta",
+    "depositMessage": "Quanto você guardou para \"{{title}}\"?",
+    "depositHint": "Só atualiza o progresso da meta. Se o dinheiro saiu de uma conta, lance uma transferência.",
+    "depositInvalid": "Informe um valor maior que zero."
   },
   "preferences": {
     "title": "Preferências",
@@ -353,7 +365,12 @@
     "installmentOf": "{{current}} de {{total}}",
     "originalNotification": "Notificação original",
     "adjustment": "Ajuste de saldo",
-    "adjustmentHint": "Corrige o saldo da conta. Não entra nas receitas, despesas nem médias do mês."
+    "adjustmentHint": "Corrige o saldo da conta. Não entra nas receitas, despesas nem médias do mês.",
+    "transfer": "Transferência",
+    "fromAccount": "De",
+    "toAccount": "Para",
+    "transferHint": "Transferência entre suas contas: não entra nos totais de receita e despesa.",
+    "deleteTransferMessage": "Os dois lados da transferência serão apagados e os saldos das contas voltam ao que eram."
   },
   "addTransaction": {
     "editTitle": "Editar transação",
@@ -384,7 +401,12 @@
     "applyRuleTitle": "Aplicar às parecidas?",
     "applyRuleMessage": "Há {{count}} transações \"{{description}}\" sem categoria. Quer marcar todas como {{category}}? As próximas já entram assim.",
     "applyRuleSkip": "Agora não",
-    "applyRuleConfirm": "Aplicar"
+    "applyRuleConfirm": "Aplicar",
+    "transfer": "Transferência",
+    "transferDefault": "Transferência entre contas",
+    "fromAccount": "De qual conta",
+    "toAccount": "Para qual conta",
+    "transferHint": "Não conta como receita nem despesa. Use para pagar a fatura do cartão ou guardar dinheiro."
   },
   "swipeableTransaction": {
     "deleteTitle": "Excluir transação",
@@ -393,7 +415,8 @@
   "transactionItem": {
     "auto": "auto",
     "installment": "{{current}}/{{total}}",
-    "adjustment": "Ajuste de saldo"
+    "adjustment": "Ajuste de saldo",
+    "transfer": "Transferência"
   },
   "accountCredit": {
     "title": "Fatura e parcelas",
@@ -426,7 +449,13 @@
     "categoryOptional": "Categoria (opcional)",
     "general": "Geral",
     "invalidAmount": "Informe um valor válido para o orçamento.",
-    "createError": "Não foi possível criar o orçamento."
+    "createError": "Não foi possível criar o orçamento.",
+    "envelopeToAssign": "Renda ainda sem envelope",
+    "envelopeOverAssigned": "Distribuído além da renda",
+    "envelopeSummary": "{{allocated}} distribuídos de {{income}}",
+    "envelopeIncomePlanned": "Renda das preferências",
+    "envelopeIncomeActual": "Renda recebida no mês",
+    "envelopeAvailable": "ainda dá para gastar {{amount}} nos envelopes"
   },
   "categories": {
     "title": "Categorias",
@@ -512,7 +541,11 @@
     "sectionNotifications": "Notificações do banco",
     "sectionApp": "Aplicativo",
     "subscriptions": "Assinaturas",
-    "subscriptionsSubtitle": "Cobranças que se repetem todo mês"
+    "subscriptionsSubtitle": "Cobranças que se repetem todo mês",
+    "bills": "Contas a pagar",
+    "billsSubtitle": "Boletos e contas fixas com lembrete",
+    "yearReport": "Retrospectiva do ano",
+    "yearReportSubtitle": "Seu ano em números"
   },
   "settings": {
     "title": "Configurações",
@@ -603,7 +636,11 @@
     "doneTitle": "Importação concluída",
     "doneMessage": "{{count}} transação importada com sucesso.",
     "doneMessagePlural": "{{count}} transações importadas com sucesso.",
-    "importError": "Falha ao importar transações."
+    "importError": "Falha ao importar transações.",
+    "duplicate": "Já está no app",
+    "duplicatesFound_one": "{{count}} linha já está no app e veio desmarcada",
+    "duplicatesFound_other": "{{count}} linhas já estão no app e vieram desmarcadas",
+    "intoAccount": "Importar em:"
   },
   "export": {
     "title": "Exportar dados",
@@ -856,18 +893,82 @@
     "topCategories": "Onde mais gastou"
   },
   "reminders": {
-    "channel": "Lembretes de fatura",
-    "setting": "Lembrete de vencimento da fatura",
-    "settingSubtitle": "Avisa 3 dias antes e no dia do vencimento",
+    "channel": "Lembretes de contas",
+    "setting": "Lembretes de vencimento",
+    "settingSubtitle": "Fatura do cartão (3 dias antes e no dia) e contas a pagar (1 dia antes e no dia)",
     "permissionDenied": "Permita as notificações do FinTrack nas configurações do Android para receber os lembretes.",
     "beforeTitle": "Fatura do {{name}} vence em breve",
     "beforeBody": "Faltam {{days}} dias para o vencimento (dia {{day}}).",
     "beforeBodyAmount": "Faltam {{days}} dias para o vencimento (dia {{day}}). Fatura: {{amount}}.",
     "dueTitle": "Fatura do {{name}} vence hoje",
-    "dueBody": "Pague hoje para evitar juros e multa."
+    "dueBody": "Pague hoje para evitar juros e multa.",
+    "billBeforeTitle": "{{name}} vence amanhã",
+    "billBeforeBody": "Valor: {{amount}}.",
+    "billDueTitle": "{{name}} vence hoje",
+    "billDueBody": "Valor: {{amount}}. Toque para marcar como paga no FinTrack."
   },
   "widget": {
     "title": "Resultado de {{month}}",
     "add": "+ Lançar"
+  },
+  "bills": {
+    "title": "Contas a pagar",
+    "new": "Nova conta",
+    "editTitle": "Editar conta",
+    "openThisMonth": "Em aberto até o fim do mês",
+    "overdueCount_one": "{{count}} conta atrasada",
+    "overdueCount_other": "{{count}} contas atrasadas",
+    "emptyTitle": "Nenhuma conta cadastrada",
+    "emptyHint": "Cadastre aluguel, luz, internet ou boletos e receba um aviso antes do vencimento.",
+    "statusOverdue": "Atrasada",
+    "statusToday": "Vence hoje",
+    "statusPaid": "Paga",
+    "inDays_one": "Vence amanhã",
+    "inDays_other": "Vence em {{count}} dias",
+    "repeatNone": "Só uma vez",
+    "repeatMonthly": "Todo mês",
+    "repeatYearly": "Todo ano",
+    "pay": "Pagar",
+    "payAction": "Pagar {{name}}",
+    "validationError": "Informe o nome e o valor da conta.",
+    "saveError": "Não foi possível salvar a conta.",
+    "payError": "Não foi possível registrar o pagamento.",
+    "deleteTitle": "Excluir conta",
+    "deleteMessage": "Excluir \"{{name}}\"? As despesas já lançadas continuam no histórico.",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Aluguel, Luz, Internet",
+    "amount": "Valor",
+    "dueDate": "Vencimento",
+    "repeat": "Repetir",
+    "category": "Categoria (opcional)",
+    "payTitle": "Pagar conta",
+    "confirmPay": "Confirmar pagamento",
+    "payMessage": "Lançar o pagamento de {{name}} ({{amount}}) como despesa de hoje.",
+    "payFrom": "Pagar com",
+    "noAccounts": "Cadastre uma conta primeiro, na aba Contas.",
+    "payHintRecurring": "Depois de pago, o vencimento passa para o próximo período.",
+    "payHintOnce": "Depois de paga, a conta fica marcada como paga.",
+    "cardTitle": "Contas a vencer",
+    "more_one": "e mais {{count}} conta",
+    "more_other": "e mais {{count}} contas"
+  },
+  "yearReport": {
+    "title": "Retrospectiva do ano",
+    "previousYear": "Ano anterior",
+    "nextYear": "Próximo ano",
+    "empty": "Nenhuma transação em {{year}}.",
+    "saved": "Você guardou no ano",
+    "overspent": "Gastou além do que ganhou",
+    "savingsRate": "{{rate}} da renda sobrou",
+    "income": "Receitas",
+    "expense": "Despesas",
+    "byMonth": "Mês a mês",
+    "highlights": "Destaques",
+    "topMonth": "Mês mais caro: {{month}} ({{amount}})",
+    "bestMonth": "Melhor mês: {{month}} ({{amount}} de sobra)",
+    "avgExpense": "Gasto médio por mês: {{amount}}",
+    "largest": "Maior despesa: {{description}}, {{amount}} em {{date}}",
+    "topCategories": "Onde foi o dinheiro",
+    "share": "{{percent}} das despesas"
   }
 }

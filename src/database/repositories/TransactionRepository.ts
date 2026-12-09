@@ -2,10 +2,11 @@ import { getDatabase } from '../db';
 import { Transaction, InsertTransaction } from '../../models/types';
 import { CategoryRuleRepository } from './CategoryRuleRepository';
 import { descriptionKey } from '../../utils/descriptionKey';
+import { NEUTRAL_TYPES_SQL, isNeutralType } from '../../utils/transactionKind';
 
 const TX_COLS = `id, account_id, category_id, cost_center_id, date, amount, description,
   type, is_recurring, installment_current, installment_total,
-  tags, bank_name, source_notification, created_at`;
+  tags, bank_name, source_notification, transfer_peer_id, created_at`;
 
 export const MONTH_PAGE_SIZE = 500;
 export const MONTH_HARD_CAP = 2000;
@@ -35,6 +36,7 @@ function rowToTransaction(r: any): Transaction {
     tags:               r.tags ? JSON.parse(r.tags) : [],
     bankName:           r.bank_name ?? undefined,
     sourceNotification: r.source_notification ?? undefined,
+    transferPeerId:     r.transfer_peer_id ?? null,
     createdAt:          r.created_at,
   };
 }
@@ -158,7 +160,7 @@ export const TransactionRepository = {
   async insert(data: InsertTransaction): Promise<Transaction> {
     const db = await getDatabase();
     // Sem categoria escolhida: usa a que a pessoa já deu a descrições iguais.
-    if (data.categoryId == null && data.type !== 'adjustment') {
+    if (data.categoryId == null && !isNeutralType(data.type)) {
       const learned = await CategoryRuleRepository.find(data.description).catch(() => undefined);
       if (learned !== undefined) data = { ...data, categoryId: learned };
     }
@@ -237,21 +239,54 @@ export const TransactionRepository = {
     await db.executeSql(`UPDATE transactions SET ${fields.join(', ')} WHERE id = ?`, values as any[]);
 
     // Categoria escolhida à mão vira regra para as próximas transações iguais.
-    if (data.categoryId != null && data.categoryId !== current.categoryId && current.type !== 'adjustment') {
+    if (data.categoryId != null && data.categoryId !== current.categoryId && !isNeutralType(current.type)) {
       await CategoryRuleRepository.learn(data.description ?? current.description, data.categoryId).catch(() => undefined);
     }
   },
 
-  async delete(id: number): Promise<void> {
+  /** Apaga e desfaz o efeito no saldo; numa transferência, apaga os dois lados. */
+  async delete(id: number): Promise<number[]> {
     const db = await getDatabase();
     const tx = await this.findById(id);
-    if (tx) {
+    const ids = [id];
+    if (tx?.transferPeerId) ids.push(tx.transferPeerId);
+    for (const txId of ids) {
+      const row = txId === id ? tx : await this.findById(txId);
+      if (!row) continue;
       await db.executeSql(
         `UPDATE accounts SET balance = balance - ?, updated_at = datetime('now') WHERE id = ?`,
-        [tx.amount, tx.accountId],
+        [row.amount, row.accountId],
       );
+      await db.executeSql('DELETE FROM transactions WHERE id = ?', [txId]);
     }
-    await db.executeSql('DELETE FROM transactions WHERE id = ?', [id]);
+    return ids;
+  },
+
+  /**
+   * Transferência entre contas: sai de uma e entra na outra, sem contar como
+   * receita nem despesa. Pagar a fatura do cartão com a conta corrente é uma.
+   */
+  async insertTransfer(data: {
+    fromAccountId: number;
+    toAccountId:   number;
+    amount:        number;
+    date:          string;
+    description:   string;
+  }): Promise<[Transaction, Transaction]> {
+    if (data.fromAccountId === data.toAccountId) throw new Error('Same account');
+    const value = Math.abs(data.amount);
+    const out = await this.insert({
+      accountId: data.fromAccountId, amount: -value, date: data.date,
+      description: data.description, type: 'transfer',
+    });
+    const inc = await this.insert({
+      accountId: data.toAccountId, amount: value, date: data.date,
+      description: data.description, type: 'transfer',
+    });
+    const db = await getDatabase();
+    await db.executeSql('UPDATE transactions SET transfer_peer_id = ? WHERE id = ?', [inc.id, out.id]);
+    await db.executeSql('UPDATE transactions SET transfer_peer_id = ? WHERE id = ?', [out.id, inc.id]);
+    return [{ ...out, transferPeerId: inc.id }, { ...inc, transferPeerId: out.id }];
   },
 
   async sumByMonth(year: number, month: number): Promise<{ income: number; expense: number }> {
@@ -261,7 +296,7 @@ export const TransactionRepository = {
       `SELECT
         COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0)    as income,
         COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) as expense
-       FROM transactions WHERE date >= ? AND date < ? AND type != 'adjustment'`,
+       FROM transactions WHERE date >= ? AND date < ? AND type NOT IN ${NEUTRAL_TYPES_SQL}`,
       [start, end],
     );
     const row = r.rows.item(0);
@@ -280,7 +315,7 @@ export const TransactionRepository = {
               SUM(ABS(t.amount)) as total
        FROM transactions t
        LEFT JOIN categories c ON t.category_id = c.id
-       WHERE t.date >= ? AND t.date < ? AND t.amount < 0 AND t.type != 'adjustment'
+       WHERE t.date >= ? AND t.date < ? AND t.amount < 0 AND t.type NOT IN ${NEUTRAL_TYPES_SQL}
        GROUP BY t.category_id ORDER BY total DESC`,
       [start, end],
     );
@@ -309,7 +344,7 @@ export const TransactionRepository = {
               COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) as income,
               COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) as expense
        FROM transactions
-       WHERE date >= ? AND date < ? AND type != 'adjustment'
+       WHERE date >= ? AND date < ? AND type NOT IN ${NEUTRAL_TYPES_SQL}
        GROUP BY y, m`,
       [start, end],
     );
@@ -329,6 +364,79 @@ export const TransactionRepository = {
       results.push({ year, month, ...sums });
     }
     return results;
+  },
+
+  /** Receitas e despesas de cada mês do ano (12 itens, meses sem movimento zerados). */
+  async yearMonthlyTotals(year: number): Promise<Array<{ month: number; income: number; expense: number }>> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT CAST(strftime('%m', date) AS INTEGER) as m,
+              COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) as income,
+              COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) as expense
+       FROM transactions
+       WHERE date >= ? AND date < ? AND type NOT IN ${NEUTRAL_TYPES_SQL}
+       GROUP BY m`,
+      [`${year}-01-01`, `${year + 1}-01-01`],
+    );
+    const byMonth = new Map<number, { income: number; expense: number }>();
+    for (let i = 0; i < r.rows.length; i++) {
+      const row = r.rows.item(i);
+      byMonth.set(row.m, { income: row.income, expense: row.expense });
+    }
+    return Array.from({ length: 12 }, (_, i) => ({ month: i + 1, ...(byMonth.get(i + 1) ?? { income: 0, expense: 0 }) }));
+  },
+
+  /** Gasto por categoria no ano, maiores primeiro. */
+  async yearSpendingByCategory(year: number): Promise<Array<{ categoryId: number | null; name: string; total: number; color: string }>> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT t.category_id, COALESCE(c.name,'Sem categoria') as name,
+              COALESCE(c.color,'#6B7280') as color, SUM(ABS(t.amount)) as total
+       FROM transactions t
+       LEFT JOIN categories c ON t.category_id = c.id
+       WHERE t.date >= ? AND t.date < ? AND t.amount < 0 AND t.type NOT IN ${NEUTRAL_TYPES_SQL}
+       GROUP BY t.category_id ORDER BY total DESC`,
+      [`${year}-01-01`, `${year + 1}-01-01`],
+    );
+    const rows = [];
+    for (let i = 0; i < r.rows.length; i++) {
+      const row = r.rows.item(i);
+      rows.push({ categoryId: row.category_id ?? null, name: row.name, color: row.color, total: row.total });
+    }
+    return rows;
+  },
+
+  /** Maior despesa do ano. */
+  async yearLargestExpense(year: number): Promise<Transaction | null> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT ${TX_COLS} FROM transactions
+       WHERE date >= ? AND date < ? AND amount < 0 AND type NOT IN ${NEUTRAL_TYPES_SQL}
+       ORDER BY amount ASC LIMIT 1`,
+      [`${year}-01-01`, `${year + 1}-01-01`],
+    );
+    return r.rows.length ? rowToTransaction(r.rows.item(0)) : null;
+  },
+
+  /** Anos que têm alguma transação, do mais recente ao mais antigo. */
+  async yearsWithData(): Promise<number[]> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT DISTINCT CAST(strftime('%Y', date) AS INTEGER) as y FROM transactions ORDER BY y DESC`,
+    );
+    const years: number[] = [];
+    for (let i = 0; i < r.rows.length; i++) years.push(r.rows.item(i).y);
+    return years;
+  },
+
+  /** Transações num intervalo de datas (AAAA-MM-DD, fim exclusivo), para checar duplicadas. */
+  async findBetween(start: string, end: string, limit = 5000): Promise<Transaction[]> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT ${TX_COLS} FROM transactions WHERE date >= ? AND date < ? ORDER BY date ASC LIMIT ?`,
+      [start, end, limit],
+    );
+    return collectRows(r);
   },
 
   async countByMonth(year: number, month: number): Promise<number> {
@@ -376,7 +484,7 @@ export const TransactionRepository = {
     const db = await getDatabase();
     const [r] = await db.executeSql(
       `SELECT ${TX_COLS} FROM transactions
-       WHERE date >= ? AND amount < 0 AND type != 'adjustment'
+       WHERE date >= ? AND amount < 0 AND type NOT IN ${NEUTRAL_TYPES_SQL}
        ORDER BY date ASC, id ASC
        LIMIT ?`,
       [start, limit],
@@ -411,7 +519,7 @@ export const TransactionRepository = {
     const db = await getDatabase();
     const [r] = await db.executeSql(
       `SELECT ${TX_COLS} FROM transactions
-       WHERE category_id IS NULL AND type != 'adjustment' AND LOWER(description) LIKE ?
+       WHERE category_id IS NULL AND type NOT IN ${NEUTRAL_TYPES_SQL} AND LOWER(description) LIKE ?
        LIMIT 500`,
       [`%${firstWord}%`],
     );

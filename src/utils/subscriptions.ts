@@ -5,6 +5,7 @@
 import { Transaction } from '../models/types';
 import { descriptionKey } from './descriptionKey';
 import { parseDate } from './date';
+import { isNeutral } from './transactionKind';
 
 export interface Subscription {
   key:            string;
@@ -36,7 +37,7 @@ function median(values: number[]): number {
 export function detectSubscriptions(expenses: Transaction[], today: Date = new Date()): Subscription[] {
   const groups = new Map<string, Transaction[]>();
   for (const tx of expenses) {
-    if (tx.amount >= 0 || tx.type === 'adjustment') continue;
+    if (tx.amount >= 0 || isNeutral(tx)) continue;
     const key = descriptionKey(tx.description);
     if (!key) continue;
     const list = groups.get(key) ?? [];

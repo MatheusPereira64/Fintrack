@@ -42,6 +42,18 @@ export function TransactionDetailScreen({ route, navigation }: any) {
   }, [transactionId, transactions]);
 
   const transaction = fromStore ?? loaded ?? undefined;
+
+  // Na transferência, a outra ponta diz de onde veio ou para onde foi o dinheiro.
+  const [peerAccountId, setPeerAccountId] = useState<number | undefined>();
+  const peerId = transaction?.transferPeerId ?? undefined;
+  useEffect(() => {
+    if (!peerId) { setPeerAccountId(undefined); return; }
+    let active = true;
+    TransactionRepository.findById(peerId)
+      .then(peer => { if (active) setPeerAccountId(peer?.accountId); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [peerId]);
   const category    = transaction?.categoryId ? getCategoryById(transaction.categoryId) : undefined;
   const account     = transaction ? accounts.find(a => a.id === transaction.accountId) : undefined;
 
@@ -63,23 +75,28 @@ export function TransactionDetailScreen({ route, navigation }: any) {
   }
 
   const isAdjustment = transaction.type === 'adjustment';
+  const isTransfer   = transaction.type === 'transfer';
+  const isNeutralTx  = isAdjustment || isTransfer;
   const isIncome     = transaction.amount > 0;
-  const amountColor  = isAdjustment ? colors.text : isIncome ? colors.income : colors.expense;
-  const heroBg       = isAdjustment ? colors.surfaceVariant
+  const amountColor  = isNeutralTx ? colors.text : isIncome ? colors.income : colors.expense;
+  const heroBg       = isNeutralTx ? colors.surfaceVariant
     : isIncome ? colors.incomeBackground : colors.expenseBackground;
-  const heroIcon: AppIconName = isAdjustment
-    ? 'refresh'
+  const heroIcon: AppIconName = isAdjustment ? 'refresh'
+    : isTransfer ? 'transfer'
     : resolveCategoryIcon(category?.name ?? category?.icon, isIncome ? 'income' : 'expense');
-  const heroColor = isAdjustment ? colors.textSecondary : category?.color ?? amountColor;
+  const heroColor = isNeutralTx ? colors.textSecondary : category?.color ?? amountColor;
 
-  const typeLabel = isAdjustment
-    ? t('transactionDetail.adjustment')
+  const typeLabel = isAdjustment ? t('transactionDetail.adjustment')
+    : isTransfer ? t('transactionDetail.transfer')
     : isIncome ? t('transactionDetail.income') : t('transactionDetail.expense');
+  const peerAccount = peerAccountId != null ? accounts.find(a => a.id === peerAccountId) : undefined;
+  const fromAccount = isIncome ? peerAccount : account;
+  const toAccount   = isIncome ? account : peerAccount;
 
   const handleDelete = () => {
     Alert.alert(
       t('transactionDetail.deleteTitle'),
-      t('transactionDetail.deleteMessage'),
+      isTransfer ? t('transactionDetail.deleteTransferMessage') : t('transactionDetail.deleteMessage'),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -117,12 +134,13 @@ export function TransactionDetailScreen({ route, navigation }: any) {
         title={t('transactionDetail.title')}
         onBack={() => navigation.goBack()}
         actions={[
-          {
-            icon: 'edit',
+          // Transferência não é editada (os dois lados precisam bater): apaga e lança de novo.
+          ...(isTransfer ? [] : [{
+            icon: 'edit' as const,
             label: t('common.edit'),
             color: colors.primary,
             onPress: () => navigation.navigate('AddTransaction', { editTransaction: transaction }),
-          },
+          }]),
           { icon: 'delete', label: t('common.delete'), color: colors.error, onPress: handleDelete },
         ]}
       />
@@ -158,9 +176,9 @@ export function TransactionDetailScreen({ route, navigation }: any) {
               </Text>
             </View>
           )}
-          {isAdjustment && (
+          {isNeutralTx && (
             <Text style={[typography.styles.bodySmall, { color: colors.textSecondary, marginTop: spacing.sm, textAlign: 'center' }]}>
-              {t('transactionDetail.adjustmentHint')}
+              {isTransfer ? t('transactionDetail.transferHint') : t('transactionDetail.adjustmentHint')}
             </Text>
           )}
         </View>
@@ -173,16 +191,23 @@ export function TransactionDetailScreen({ route, navigation }: any) {
           ...shadows.sm,
         }]}>
           <DetailRow label={t('transactionDetail.type')} value={typeLabel} />
-          {!isAdjustment && (
+          {!isNeutralTx && (
             <DetailRow
               label={t('transactionDetail.category')}
               value={category ? category.name : t('transactionDetail.noCategory')}
             />
           )}
-          <DetailRow
-            label={t('transactionDetail.account')}
-            value={account?.name ?? t('transactionDetail.unknownAccount')}
-          />
+          {isTransfer ? (
+            <>
+              <DetailRow label={t('transactionDetail.fromAccount')} value={fromAccount?.name ?? t('transactionDetail.unknownAccount')} />
+              <DetailRow label={t('transactionDetail.toAccount')} value={toAccount?.name ?? t('transactionDetail.unknownAccount')} />
+            </>
+          ) : (
+            <DetailRow
+              label={t('transactionDetail.account')}
+              value={account?.name ?? t('transactionDetail.unknownAccount')}
+            />
+          )}
           <DetailRow label={t('transactionDetail.date')} value={formatDate(transaction.date, 'long')} />
           <DetailRow label={t('transactionDetail.bank')} value={transaction.bankName ?? '—'} />
           <DetailRow

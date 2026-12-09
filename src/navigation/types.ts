@@ -40,6 +40,8 @@ export type MoreStackParamList = {
   Budget:           undefined;
   Insights:         undefined;
   Subscriptions:    undefined;
+  Bills:            undefined;
+  YearReport:       undefined;
   Notifications:    undefined;
   ReviewQueue:      undefined;
   ReviewDetail:     { reviewId: number };

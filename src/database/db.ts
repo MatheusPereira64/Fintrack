@@ -45,6 +45,7 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
   if (current < 6) { await migration006(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (6)'); }
   if (current < 7) { await migration007(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (7)'); }
   if (current < 8) { await migration008(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (8)'); }
+  if (current < 9) { await migration009(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (9)'); }
 }
 
 // ─── Migration 001 — Schema inicial ───────────────────────────────────────────
@@ -362,4 +363,24 @@ async function migration008(db: SQLiteDatabase): Promise<void> {
        AND description IN ('Ajuste de saldo', 'Balance adjustment')`,
   ];
   for (const sql of stmts) await db.executeSql(sql);
+}
+
+// ─── Migration 009 — Transferências, contas a pagar e depósito das metas ──────
+
+async function migration009(db: SQLiteDatabase): Promise<void> {
+  const columns = [
+    // Par de uma transferência: cada lado aponta para o outro.
+    'ALTER TABLE transactions ADD COLUMN transfer_peer_id INTEGER',
+    // Conta de onde a conta a pagar costuma sair.
+    'ALTER TABLE upcoming_payments ADD COLUMN account_id INTEGER',
+    // Quanto a pessoa pretende guardar por mês na meta.
+    'ALTER TABLE goals ADD COLUMN monthly_contribution REAL',
+  ];
+  for (const sql of columns) {
+    try {
+      await db.executeSql(sql);
+    } catch {
+      // Coluna já existe (restauração de backup de uma versão mais nova).
+    }
+  }
 }

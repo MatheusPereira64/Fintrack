@@ -45,7 +45,13 @@ Tudo fica no SQLite do próprio celular; o app só acessa a internet para procur
 - **Patrimônio líquido:** o saldo total desconta a fatura dos cartões; em *Contas* há a evolução dos últimos 6 meses.
 - **Assinaturas:** em *Mais → Assinaturas*, o app lista cobranças que se repetem todo mês e avisa quando uma fica mais cara.
 - **Categorias que aprendem:** ao corrigir a categoria de uma transação, as próximas com a mesma descrição já entram nela.
-- **Lembrete de fatura:** em *Configurações → Notificações*, avisa 3 dias antes e no dia do vencimento de cada cartão.
+- **Lembretes de vencimento:** em *Configurações → Notificações*, avisa 3 dias antes e no dia do vencimento de cada cartão, e 1 dia antes e no dia de cada conta a pagar. Os lembretes voltam sozinhos depois que o celular reinicia.
+- **Contas a pagar:** em *Mais → Contas a pagar*, cadastre aluguel, luz ou boletos. "Pagar" lança a despesa e, nas contas que se repetem, passa para o próximo vencimento. As que vencem nos próximos dias aparecem no início.
+- **Transferências:** em *Nova transação → Transferência*, mova dinheiro entre contas (por exemplo, pagar a fatura do cartão com a conta corrente) sem contar como receita nem despesa.
+- **Orçamento por envelope:** em *Orçamentos*, o app mostra quanto da renda do mês ainda não foi distribuído entre as categorias e quanto ainda dá para gastar.
+- **Metas com depósito mensal:** informe quanto guardar por mês e o app prevê quando a meta fica completa ou quanto falta guardar para bater o prazo.
+- **Retrospectiva do ano:** em *Mais → Retrospectiva do ano*, veja o ano em números: quanto sobrou, mês a mês, mês mais caro e para onde foi o dinheiro.
+- **Importação sem duplicadas:** ao importar um extrato OFX/CSV, as linhas que já estão no app vêm desmarcadas, e você escolhe a conta de destino.
 - **Widget:** adicione o widget do FinTrack na tela inicial do Android para ver o resultado do mês e lançar uma transação.
 - **Resumo do mês:** o botão de compartilhar no início gera uma imagem com o resultado do mês.
 

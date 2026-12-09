@@ -14,6 +14,8 @@ import { IconButton } from '../../../components/AppButton';
 import { BottomSheet }  from '../../../components/BottomSheet';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
 import { formatCurrency, formatPercent } from '../../../utils/currency';
+import { useSettingsStore } from '../../../store/settingsStore';
+import { envelopeSummary } from '../../../utils/envelopes';
 
 const BudgetCard = memo(function BudgetCard({
   budget, onDelete,
@@ -119,6 +121,11 @@ export function BudgetScreen({ navigation }: any) {
   const categories     = useCategoryStore(s => s.categories);
   const loadCategories = useCategoryStore(s => s.loadCategories);
   const currentMonth   = useTransactionStore(s => s.currentMonth);
+  const monthIncome    = useTransactionStore(s => s.summary.income);
+  const plannedIncome  = useSettingsStore(s => s.settings?.monthlyIncome ?? 0);
+  // Envelope: usa a renda informada nas preferências ou, sem ela, o que entrou no mês.
+  const income   = plannedIncome > 0 ? plannedIncome : monthIncome;
+  const envelope = envelopeSummary(budgets, income);
 
   const [showModal, setShowModal] = useState(false);
   const [amount,    setAmount]    = useState('');
@@ -195,6 +202,38 @@ export function BudgetScreen({ navigation }: any) {
             </Text>
           </View>
         }
+        ListHeaderComponent={budgets.length > 0 && income > 0 ? (
+          <View style={{
+            backgroundColor: colors.card, borderRadius: borderRadius.xl,
+            padding: spacing.base, marginBottom: spacing.base,
+          }}>
+            <Text style={[typography.styles.labelLarge, { color: colors.textSecondary }]}>
+              {envelope.unallocated >= 0 ? t('budget.envelopeToAssign') : t('budget.envelopeOverAssigned')}
+            </Text>
+            <Text style={[typography.styles.headlineSmall, {
+              color: envelope.unallocated >= 0 ? colors.text : colors.error, marginTop: 2,
+            }]}>
+              {formatCurrency(Math.abs(envelope.unallocated))}
+            </Text>
+            <View style={[styles.progressTrack, { backgroundColor: colors.surfaceVariant, marginTop: spacing.sm }]}>
+              <View style={[styles.progressFill, {
+                width: `${Math.min(100, (envelope.allocated / income) * 100)}%`,
+                backgroundColor: envelope.unallocated >= 0 ? colors.primary : colors.error,
+              }]} />
+            </View>
+            <Text style={[typography.styles.caption, { color: colors.textSecondary, marginTop: spacing.xs }]}>
+              {t('budget.envelopeSummary', {
+                allocated: formatCurrency(envelope.allocated),
+                income: formatCurrency(income),
+              })}
+            </Text>
+            <Text style={[typography.styles.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+              {plannedIncome > 0 ? t('budget.envelopeIncomePlanned') : t('budget.envelopeIncomeActual')}
+              {' · '}
+              {t('budget.envelopeAvailable', { amount: formatCurrency(envelope.available) })}
+            </Text>
+          </View>
+        ) : null}
         renderItem={({ item }) => (
           <BudgetCard budget={item} onDelete={handleDelete} />
         )}

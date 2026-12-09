@@ -44,6 +44,7 @@ interface TransactionState {
   loadByMonth:          (year: number, month: number) => Promise<void>;
   loadMore:             () => Promise<void>;
   addTransaction:       (data: InsertTransaction) => Promise<Transaction>;
+  addTransfer:          (data: { fromAccountId: number; toAccountId: number; amount: number; date: string; description: string }) => Promise<void>;
   ingestAutoTransaction:(tx: Transaction) => Promise<void>;
   updateTransaction:    (id: number, data: Partial<InsertTransaction>) => Promise<void>;
   deleteTransaction:    (id: number) => Promise<void>;
@@ -129,6 +130,15 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     return tx;
   },
 
+  addTransfer: async (data) => {
+    const pair = await TransactionRepository.insertTransfer(data);
+    const { currentMonth } = get();
+    const prefix = `${currentMonth.year}-${String(currentMonth.month).padStart(2, '0')}`;
+    if (data.date.startsWith(prefix)) {
+      set(state => ({ transactions: [...pair, ...state.transactions] }));
+    }
+  },
+
   ingestAutoTransaction: async (tx) => {
     const { currentMonth } = get();
     const prefix = `${currentMonth.year}-${String(currentMonth.month).padStart(2, '0')}`;
@@ -155,8 +165,8 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
   },
 
   deleteTransaction: async (id) => {
-    await TransactionRepository.delete(id);
-    set(state => ({ transactions: state.transactions.filter(t => t.id !== id) }));
+    const removed = await TransactionRepository.delete(id);
+    set(state => ({ transactions: state.transactions.filter(t => !removed.includes(t.id)) }));
     await get().refreshSummary();
   },
 

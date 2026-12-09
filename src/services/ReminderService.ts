@@ -5,11 +5,12 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PermissionsAndroid, Platform } from 'react-native';
-import { Account } from '../models/types';
+import { Account, UpcomingPayment } from '../models/types';
 import { DeviceService } from './DeviceService';
 import { nextOccurrence } from './CreditCardCycleService';
 import i18n from '../i18n/config';
 import { formatCurrency } from '../utils/currency';
+import { parseLocalISODate } from '../utils/date';
 
 const SCHEDULED_KEY = '@fintrack:scheduledReminders';
 export const DAYS_BEFORE = 3;
@@ -56,6 +57,39 @@ export function planCardReminders(accounts: Account[], now: Date = new Date()): 
   return plans;
 }
 
+/** Ids das contas a pagar ficam numa faixa própria, longe dos ids dos cartões. */
+const BILL_ID_BASE = 1_000_000;
+export const BILL_DAYS_BEFORE = 1;
+
+/** Lembretes das contas a pagar em aberto: um dia antes e no dia, às 9h. */
+export function planBillReminders(bills: UpcomingPayment[], now: Date = new Date()): PlannedReminder[] {
+  const plans: PlannedReminder[] = [];
+  for (const bill of bills) {
+    if (bill.isPaid) continue;
+    const due = parseLocalISODate(bill.dueDate);
+    const before = new Date(due.getFullYear(), due.getMonth(), due.getDate() - BILL_DAYS_BEFORE, REMINDER_HOUR);
+    const onDay  = new Date(due.getFullYear(), due.getMonth(), due.getDate(), REMINDER_HOUR);
+    const amount = formatCurrency(Math.abs(bill.amount));
+    if (before > now) {
+      plans.push({
+        id: BILL_ID_BASE + bill.id * 10 + 1,
+        at: before,
+        title: i18n.t('reminders.billBeforeTitle', { name: bill.title }),
+        body: i18n.t('reminders.billBeforeBody', { amount }),
+      });
+    }
+    if (onDay > now) {
+      plans.push({
+        id: BILL_ID_BASE + bill.id * 10 + 2,
+        at: onDay,
+        title: i18n.t('reminders.billDueTitle', { name: bill.title }),
+        body: i18n.t('reminders.billDueBody', { amount }),
+      });
+    }
+  }
+  return plans;
+}
+
 async function previousIds(): Promise<number[]> {
   try {
     return JSON.parse((await AsyncStorage.getItem(SCHEDULED_KEY)) ?? '[]');
@@ -74,11 +108,11 @@ export const ReminderService = {
   },
 
   /** Cancela os lembretes antigos e agenda os atuais (ou nenhum, se desligado). */
-  async sync(accounts: Account[] | undefined, enabled: boolean): Promise<void> {
+  async sync(accounts: Account[] | undefined, enabled: boolean, bills: UpcomingPayment[] = []): Promise<void> {
     if (Platform.OS !== 'android' || !DeviceService.isAvailable()) return;
     for (const id of await previousIds()) await DeviceService.cancelReminder(id);
 
-    const plans = enabled ? planCardReminders(accounts ?? []) : [];
+    const plans = enabled ? [...planCardReminders(accounts ?? []), ...planBillReminders(bills)] : [];
     const channel = i18n.t('reminders.channel');
     for (const plan of plans) {
       await DeviceService.scheduleReminder(plan.id, plan.at, plan.title, plan.body, channel);

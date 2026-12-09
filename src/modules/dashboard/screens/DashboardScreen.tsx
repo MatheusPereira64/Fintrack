@@ -22,6 +22,7 @@ import { CategoryChart }  from '../components/CategoryChart';
 import { FinanceSnapshotCard } from '../components/FinanceSnapshotCard';
 import { SpendTodayCard } from '../components/SpendTodayCard';
 import { UpcomingInstallmentsCard } from '../components/UpcomingInstallmentsCard';
+import { UpcomingBillsCard } from '../components/UpcomingBillsCard';
 import { MonthSummarySheet } from '../components/MonthSummarySheet';
 import { CategoryComparisonCard } from '../components/CategoryComparisonCard';
 import { TransactionItem } from '../../../components/TransactionItem';
@@ -290,6 +291,8 @@ export function DashboardScreen({ navigation }: any) {
             onSetLimit={() => navigation.navigate('More', { screen: 'Preferences', initial: false })}
           />
         )}
+
+        <UpcomingBillsCard onPress={() => navigation.navigate('More', { screen: 'Bills', initial: false })} />
 
         <FinanceSnapshotCard refreshKey={snapKey} />
 

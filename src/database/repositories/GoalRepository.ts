@@ -11,6 +11,7 @@ function rowToGoal(row: any): Goal {
     category:      row.category,
     icon:          row.icon ?? undefined,
     color:         row.color,
+    monthlyContribution: row.monthly_contribution ?? null,
     createdAt:     row.created_at,
   };
 }
@@ -41,8 +42,8 @@ export const GoalRepository = {
   async insert(data: InsertGoal): Promise<Goal> {
     const db = await getDatabase();
     const [result] = await db.executeSql(
-      `INSERT INTO goals (title, target_amount, current_amount, deadline, category, icon, color)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO goals (title, target_amount, current_amount, deadline, category, icon, color, monthly_contribution)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.title,
         data.targetAmount,
@@ -51,6 +52,7 @@ export const GoalRepository = {
         data.category,
         data.icon ?? null,
         data.color ?? '#7C3AED',
+        data.monthlyContribution ?? null,
       ],
     );
     const inserted = await this.findById(result.insertId);
@@ -69,6 +71,7 @@ export const GoalRepository = {
     if (data.deadline      !== undefined) { fields.push('deadline = ?');       values.push(data.deadline); }
     if (data.color         !== undefined) { fields.push('color = ?');          values.push(data.color); }
     if (data.icon          !== undefined) { fields.push('icon = ?');           values.push(data.icon); }
+    if (data.monthlyContribution !== undefined) { fields.push('monthly_contribution = ?'); values.push(data.monthlyContribution); }
 
     if (fields.length === 0) return;
     values.push(id);

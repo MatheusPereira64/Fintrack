@@ -142,7 +142,19 @@
       "health": "Salud",
       "electronics": "Electrónicos",
       "purchase": "Compra especial"
-    }
+    },
+    "monthlyContribution": "Ahorrar por mes (opcional)",
+    "planDone": "¡Meta alcanzada!",
+    "planEta": "A este ritmo, la completas en {{date}}",
+    "planBehind": "Para el plazo, ahorra {{amount}}/mes",
+    "planNeeded": "Ahorra {{amount}}/mes para el plazo",
+    "perMonth": "{{amount}}/mes",
+    "deposit": "Ahorrar",
+    "depositA11y": "Ahorrar para {{title}}",
+    "depositTitle": "Ahorrar en la meta",
+    "depositMessage": "¿Cuánto ahorraste para \"{{title}}\"?",
+    "depositHint": "Solo actualiza el progreso de la meta. Si el dinero salió de una cuenta, registra una transferencia.",
+    "depositInvalid": "Indica un valor mayor que cero."
   },
   "preferences": {
     "title": "Preferencias",
@@ -353,7 +365,12 @@
     "installmentOf": "{{current}} de {{total}}",
     "originalNotification": "Notificación original",
     "adjustment": "Ajuste de saldo",
-    "adjustmentHint": "Corrige el saldo de la cuenta. No cuenta como ingreso, gasto ni en los promedios del mes."
+    "adjustmentHint": "Corrige el saldo de la cuenta. No cuenta como ingreso, gasto ni en los promedios del mes.",
+    "transfer": "Transferencia",
+    "fromAccount": "Desde",
+    "toAccount": "Hacia",
+    "transferHint": "Transferencia entre tus cuentas: no entra en los totales de ingresos y gastos.",
+    "deleteTransferMessage": "Se borrarán los dos lados de la transferencia y los saldos volverán a como estaban."
   },
   "addTransaction": {
     "editTitle": "Editar transacción",
@@ -384,7 +401,12 @@
     "applyRuleTitle": "¿Aplicar a las parecidas?",
     "applyRuleMessage": "Hay {{count}} transacciones \"{{description}}\" sin categoría. ¿Marcarlas todas como {{category}}? Las próximas ya entrarán así.",
     "applyRuleSkip": "Ahora no",
-    "applyRuleConfirm": "Aplicar"
+    "applyRuleConfirm": "Aplicar",
+    "transfer": "Transferencia",
+    "transferDefault": "Transferencia entre cuentas",
+    "fromAccount": "Desde la cuenta",
+    "toAccount": "A la cuenta",
+    "transferHint": "No cuenta como ingreso ni gasto. Úsala para pagar la tarjeta o ahorrar."
   },
   "swipeableTransaction": {
     "deleteTitle": "Eliminar transacción",
@@ -393,7 +415,8 @@
   "transactionItem": {
     "auto": "auto",
     "installment": "{{current}}/{{total}}",
-    "adjustment": "Ajuste de saldo"
+    "adjustment": "Ajuste de saldo",
+    "transfer": "Transferencia"
   },
   "accountCredit": {
     "title": "Factura y cuotas",
@@ -426,7 +449,13 @@
     "categoryOptional": "Categoría (opcional)",
     "general": "General",
     "invalidAmount": "Indica un importe válido para el presupuesto.",
-    "createError": "No se pudo crear el presupuesto."
+    "createError": "No se pudo crear el presupuesto.",
+    "envelopeToAssign": "Ingreso sin sobre",
+    "envelopeOverAssigned": "Asignado por encima del ingreso",
+    "envelopeSummary": "{{allocated}} asignados de {{income}}",
+    "envelopeIncomePlanned": "Ingreso de las preferencias",
+    "envelopeIncomeActual": "Ingreso recibido en el mes",
+    "envelopeAvailable": "aún puedes gastar {{amount}} en los sobres"
   },
   "categories": {
     "title": "Categorías",
@@ -512,7 +541,11 @@
     "sectionNotifications": "Notificaciones del banco",
     "sectionApp": "Aplicación",
     "subscriptions": "Suscripciones",
-    "subscriptionsSubtitle": "Cobros que se repiten cada mes"
+    "subscriptionsSubtitle": "Cobros que se repiten cada mes",
+    "bills": "Cuentas por pagar",
+    "billsSubtitle": "Facturas y gastos fijos con recordatorio",
+    "yearReport": "Resumen del año",
+    "yearReportSubtitle": "Tu año en números"
   },
   "settings": {
     "title": "Configuración",
@@ -603,7 +636,11 @@
     "doneTitle": "Importación completada",
     "doneMessage": "{{count}} transacción importada con éxito.",
     "doneMessagePlural": "{{count}} transacciones importadas con éxito.",
-    "importError": "Error al importar transacciones."
+    "importError": "Error al importar transacciones.",
+    "duplicate": "Ya está en la app",
+    "duplicatesFound_one": "{{count}} fila ya está en la app y vino desmarcada",
+    "duplicatesFound_other": "{{count}} filas ya están en la app y vinieron desmarcadas",
+    "intoAccount": "Importar en:"
   },
   "export": {
     "title": "Exportar datos",
@@ -856,18 +893,82 @@
     "topCategories": "Dónde más gastaste"
   },
   "reminders": {
-    "channel": "Recordatorios de factura",
-    "setting": "Recordatorio de vencimiento de la factura",
-    "settingSubtitle": "Avisa 3 días antes y el día del vencimiento",
+    "channel": "Recordatorios de cuentas",
+    "setting": "Recordatorios de vencimiento",
+    "settingSubtitle": "Tarjeta (3 días antes y el día) y cuentas por pagar (1 día antes y el día)",
     "permissionDenied": "Permite las notificaciones de FinTrack en los ajustes de Android para recibir recordatorios.",
     "beforeTitle": "La factura de {{name}} vence pronto",
     "beforeBody": "Faltan {{days}} días para el vencimiento (día {{day}}).",
     "beforeBodyAmount": "Faltan {{days}} días para el vencimiento (día {{day}}). Factura: {{amount}}.",
     "dueTitle": "La factura de {{name}} vence hoy",
-    "dueBody": "Paga hoy para evitar intereses y multas."
+    "dueBody": "Paga hoy para evitar intereses y multas.",
+    "billBeforeTitle": "{{name}} vence mañana",
+    "billBeforeBody": "Valor: {{amount}}.",
+    "billDueTitle": "{{name}} vence hoy",
+    "billDueBody": "Valor: {{amount}}. Toca para marcarla como pagada en FinTrack."
   },
   "widget": {
     "title": "Resultado de {{month}}",
     "add": "+ Agregar"
+  },
+  "bills": {
+    "title": "Cuentas por pagar",
+    "new": "Nueva cuenta",
+    "editTitle": "Editar cuenta",
+    "openThisMonth": "Pendiente hasta fin de mes",
+    "overdueCount_one": "{{count}} cuenta vencida",
+    "overdueCount_other": "{{count}} cuentas vencidas",
+    "emptyTitle": "No hay cuentas registradas",
+    "emptyHint": "Registra alquiler, luz, internet u otras facturas y recibe un aviso antes del vencimiento.",
+    "statusOverdue": "Vencida",
+    "statusToday": "Vence hoy",
+    "statusPaid": "Pagada",
+    "inDays_one": "Vence mañana",
+    "inDays_other": "Vence en {{count}} días",
+    "repeatNone": "Una vez",
+    "repeatMonthly": "Cada mes",
+    "repeatYearly": "Cada año",
+    "pay": "Pagar",
+    "payAction": "Pagar {{name}}",
+    "validationError": "Indica el nombre y el valor de la cuenta.",
+    "saveError": "No se pudo guardar la cuenta.",
+    "payError": "No se pudo registrar el pago.",
+    "deleteTitle": "Eliminar cuenta",
+    "deleteMessage": "¿Eliminar \"{{name}}\"? Los gastos ya registrados siguen en el historial.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: Alquiler, Luz, Internet",
+    "amount": "Valor",
+    "dueDate": "Vencimiento",
+    "repeat": "Repetir",
+    "category": "Categoría (opcional)",
+    "payTitle": "Pagar cuenta",
+    "confirmPay": "Confirmar pago",
+    "payMessage": "Registrar el pago de {{name}} ({{amount}}) como gasto de hoy.",
+    "payFrom": "Pagar con",
+    "noAccounts": "Primero registra una cuenta en la pestaña Cuentas.",
+    "payHintRecurring": "Tras el pago, el vencimiento pasa al siguiente período.",
+    "payHintOnce": "Tras el pago, la cuenta queda marcada como pagada.",
+    "cardTitle": "Cuentas por vencer",
+    "more_one": "y {{count}} cuenta más",
+    "more_other": "y {{count}} cuentas más"
+  },
+  "yearReport": {
+    "title": "Resumen del año",
+    "previousYear": "Año anterior",
+    "nextYear": "Año siguiente",
+    "empty": "No hay transacciones en {{year}}.",
+    "saved": "Ahorraste en el año",
+    "overspent": "Gastaste más de lo que ganaste",
+    "savingsRate": "Sobró el {{rate}} del ingreso",
+    "income": "Ingresos",
+    "expense": "Gastos",
+    "byMonth": "Mes a mes",
+    "highlights": "Destacados",
+    "topMonth": "Mes más caro: {{month}} ({{amount}})",
+    "bestMonth": "Mejor mes: {{month}} ({{amount}} de sobra)",
+    "avgExpense": "Gasto medio por mes: {{amount}}",
+    "largest": "Mayor gasto: {{description}}, {{amount}} el {{date}}",
+    "topCategories": "A dónde fue el dinero",
+    "share": "{{percent}} de los gastos"
   }
 }

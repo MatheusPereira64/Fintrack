@@ -105,6 +105,8 @@ export interface Transaction {
   tags?: string[];
   bankName?: string;
   sourceNotification?: string;
+  /** Lado oposto de uma transferência entre contas. */
+  transferPeerId?: number | null;
   createdAt: string;
 }
 
@@ -199,6 +201,7 @@ export interface UpcomingPayment {
   isPaid: boolean;
   recurringInterval?: RecurringInterval;
   categoryId?: number;
+  accountId?: number;
 }
 
 export interface InsertUpcomingPayment {
@@ -208,6 +211,7 @@ export interface InsertUpcomingPayment {
   isPaid?: boolean;
   recurringInterval?: RecurringInterval;
   categoryId?: number;
+  accountId?: number;
 }
 
 // ─── Metas ─────────────────────────────────────────────────────────────────────
@@ -233,6 +237,8 @@ export interface Goal {
   category: GoalCategory;
   icon?: string;
   color: string;
+  /** Quanto a pessoa pretende guardar por mês. */
+  monthlyContribution?: number | null;
   createdAt: string;
 }
 
@@ -244,6 +250,7 @@ export interface InsertGoal {
   category: GoalCategory;
   icon?: string;
   color?: string;
+  monthlyContribution?: number | null;
 }
 
 // ─── Configurações do usuário ──────────────────────────────────────────────────

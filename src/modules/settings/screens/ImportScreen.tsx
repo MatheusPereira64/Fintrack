@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
-  Alert, ActivityIndicator,
+  Alert, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -18,6 +18,8 @@ import {
   pickImportFile, parseImportFile, ImportCandidate,
 } from '../../../services/ImportService';
 import { TransactionRepository } from '../../../database/repositories/TransactionRepository';
+import { dateSpan, findImportDuplicates } from '../../../utils/importDuplicates';
+import { onColor } from '../../../utils/contrast';
 
 export function ImportScreen({ navigation }: any) {
   const { t } = useTranslation();
@@ -26,6 +28,7 @@ export function ImportScreen({ navigation }: any) {
   const bottomPad = useSafeBottomPadding(24);
 
   const accounts     = useAccountStore(s => s.accounts);
+  const loadAccounts = useAccountStore(s => s.loadAccounts);
   const loadByMonth  = useTransactionStore(s => s.loadByMonth);
   const currentMonth = useTransactionStore(s => s.currentMonth);
 
@@ -35,8 +38,10 @@ export function ImportScreen({ navigation }: any) {
   const [saving,      setSaving]      = useState(false);
   const [imported,    setImported]    = useState(0);
   const [fileInfo,    setFileInfo]    = useState<{ name: string; count: number } | null>(null);
+  const [duplicates,  setDuplicates]  = useState<Set<number>>(new Set());
+  const [accountId,   setAccountId]   = useState<number | undefined>(accounts[0]?.id);
 
-  const defaultAccountId = accounts[0]?.id;
+  const defaultAccountId = accountId ?? accounts[0]?.id;
 
   const handlePick = useCallback(async () => {
     setLoading(true);
@@ -54,8 +59,13 @@ export function ImportScreen({ navigation }: any) {
         return;
       }
 
+      // Linhas que já estão no app (mesma data e valor) vêm desmarcadas.
+      const span = dateSpan(result.candidates.map(c => c.date));
+      const existing = span ? await TransactionRepository.findBetween(span.start, span.end).catch(() => []) : [];
+      const dups = findImportDuplicates(result.candidates, existing);
+      setDuplicates(dups);
       setCandidates(result.candidates);
-      setSelected(new Set(result.candidates.map((_, i) => i)));
+      setSelected(new Set(result.candidates.map((_, i) => i).filter(i => !dups.has(i))));
       setFileInfo({ name: file.name ?? 'arquivo', count: result.candidates.length });
     } catch (e: any) {
       Alert.alert(t('common.error'), e.message ?? t('import.readError'));
@@ -94,7 +104,9 @@ export function ImportScreen({ navigation }: any) {
       setCandidates([]);
       setSelected(new Set());
       setFileInfo(null);
-      await loadByMonth(currentMonth.year, currentMonth.month);
+      setDuplicates(new Set());
+      // O saldo da conta muda com as linhas importadas.
+      await Promise.all([loadByMonth(currentMonth.year, currentMonth.month), loadAccounts()]);
       Alert.alert(
         t('import.doneTitle'),
         count === 1
@@ -106,7 +118,7 @@ export function ImportScreen({ navigation }: any) {
     } finally {
       setSaving(false);
     }
-  }, [candidates, selected, defaultAccountId, currentMonth, loadByMonth, t]);
+  }, [candidates, selected, defaultAccountId, currentMonth, loadByMonth, loadAccounts, t]);
 
   const toggleAll = () => {
     if (selected.size === candidates.length) {
@@ -192,6 +204,11 @@ export function ImportScreen({ navigation }: any) {
               <Text style={[typography.styles.bodySmall, { color: colors.textSecondary }]}>
                 {t('import.selectedOf', { selected: selected.size, total: fileInfo?.count })}
               </Text>
+              {duplicates.size > 0 && (
+                <Text style={[typography.styles.caption, { color: colors.warning }]}>
+                  {t('import.duplicatesFound', { count: duplicates.size })}
+                </Text>
+              )}
             </View>
             <TouchableOpacity onPress={toggleAll}>
               <Text style={[typography.styles.labelMedium, { color: colors.primary }]}>
@@ -199,6 +216,40 @@ export function ImportScreen({ navigation }: any) {
               </Text>
             </TouchableOpacity>
           </View>
+
+          {accounts.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ paddingHorizontal: spacing.sm, paddingTop: spacing.sm, gap: spacing.xs, alignItems: 'center' }}
+            >
+              <Text style={[typography.styles.labelMedium, { color: colors.textSecondary, marginRight: spacing.xs }]}>
+                {t('import.intoAccount')}
+              </Text>
+              {accounts.map(acc => {
+                const sel = defaultAccountId === acc.id;
+                return (
+                  <TouchableOpacity
+                    key={acc.id}
+                    onPress={() => setAccountId(acc.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: sel }}
+                    style={{
+                      backgroundColor: sel ? acc.color : colors.surfaceVariant,
+                      borderRadius: borderRadius.full,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: 6,
+                    }}
+                  >
+                    <Text style={[typography.styles.labelMedium, { color: sel ? onColor(acc.color) : colors.textSecondary }]}>
+                      {acc.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
 
           <FlatList
             data={candidates}
@@ -245,6 +296,11 @@ export function ImportScreen({ navigation }: any) {
                     <Text style={[typography.styles.caption, { color: colors.textSecondary }]}>
                       {item.date}{item.bankName ? ` · ${item.bankName}` : ''}
                     </Text>
+                    {duplicates.has(index) && (
+                      <Text style={[typography.styles.labelSmall, { color: colors.warning, marginTop: 2 }]}>
+                        {t('import.duplicate')}
+                      </Text>
+                    )}
                   </View>
                   <Text style={[typography.styles.labelLarge, {
                     color: item.amount < 0 ? colors.expense : colors.income,

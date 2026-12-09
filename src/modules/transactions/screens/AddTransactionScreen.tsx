@@ -23,6 +23,7 @@ import { TransactionRepository } from '../../../database/repositories/Transactio
 const TYPES: Array<{ key: TransactionType; labelKey: string; icon: AppIconName }> = [
   { key: 'expense', labelKey: 'addTransaction.expense', icon: 'expense' },
   { key: 'income',  labelKey: 'addTransaction.income',  icon: 'income' },
+  { key: 'transfer', labelKey: 'addTransaction.transfer', icon: 'transfer' },
 ];
 
 interface Props {
@@ -38,6 +39,8 @@ export function AddTransactionScreen({ navigation, route }: Props) {
   const existing = route.params?.editTransaction;
 
   const addTransaction    = useTransactionStore(s => s.addTransaction);
+  const addTransfer       = useTransactionStore(s => s.addTransfer);
+  const refreshSummary    = useTransactionStore(s => s.refreshSummary);
   const updateTransaction = useTransactionStore(s => s.updateTransaction);
   const accounts          = useAccountStore(s => s.accounts);
   const loadAccounts      = useAccountStore(s => s.loadAccounts);
@@ -62,19 +65,29 @@ export function AddTransactionScreen({ navigation, route }: Props) {
     existing?.installmentTotal != null ? String(existing.installmentTotal) : '',
   );
   const [isSaving,    setIsSaving]    = useState(false);
+  const [toAccountId, setToAccountId] = useState<number | undefined>(
+    accounts.find(a => a.id !== (existing?.accountId ?? accounts[0]?.id))?.id,
+  );
+  const isTransfer = type === 'transfer';
+  // Transferências não são editadas (os dois lados precisam ficar iguais): só apagadas.
+  const typeOptions = existing ? TYPES.filter(o => o.key !== 'transfer') : TYPES;
+  const typeColor = (key: TransactionType) =>
+    key === 'income' ? colors.income : key === 'transfer' ? colors.primary : colors.expense;
 
   const selectedAccount = useMemo(
     () => accounts.find(a => a.id === accountId),
     [accounts, accountId],
   );
-  const showInstallments = selectedAccount?.type === 'credit_card';
+  const showInstallments = selectedAccount?.type === 'credit_card' && type !== 'transfer';
 
   const parsedAmount = useMemo(() => {
     const cleaned = amount.replace(/[^\d,]/g, '').replace(',', '.');
     return parseFloat(cleaned) || 0;
   }, [amount]);
 
-  const isValid = parsedAmount > 0 && description.trim().length > 0 && accountId !== undefined;
+  const isValid = isTransfer
+    ? parsedAmount > 0 && accountId !== undefined && toAccountId !== undefined && toAccountId !== accountId
+    : parsedAmount > 0 && description.trim().length > 0 && accountId !== undefined;
 
   const handleDateChange = (_event: DateTimePickerEvent, selected?: Date) => {
     if (Platform.OS === 'android') setShowDatePicker(false);
@@ -107,6 +120,24 @@ export function AddTransactionScreen({ navigation, route }: Props) {
       return;
     }
     setIsSaving(true);
+    if (isTransfer) {
+      try {
+        await addTransfer({
+          fromAccountId: accountId!,
+          toAccountId:   toAccountId!,
+          amount:        parsedAmount,
+          date,
+          description:   description.trim() || t('addTransaction.transferDefault'),
+        });
+        await Promise.all([loadAccounts(), refreshSummary()]);
+        navigation.goBack();
+      } catch {
+        Alert.alert(t('common.error'), t('addTransaction.saveError'));
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
     try {
       const finalAmount = type === 'expense' ? -parsedAmount : parsedAmount;
       let instCurrent: number | null = null;
@@ -158,11 +189,55 @@ export function AddTransactionScreen({ navigation, route }: Props) {
     existing, isValid, parsedAmount, type, description, categoryId, date, accountId,
     isRecurring, showInstallments, installmentCurrent, installmentTotal,
     addTransaction, updateTransaction, loadAccounts, navigation, t, isAdjustment, offerApplyToSimilar,
+    isTransfer, addTransfer, toAccountId, refreshSummary,
   ]);
 
   const filteredCategories = useMemo(() =>
     categories.filter(c => c.id > 0),
     [categories],
+  );
+
+  const renderAccountChips = (
+    selectedId: number | undefined,
+    onSelect: (id: number) => void,
+    excludeId?: number,
+  ) => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginBottom: accounts.length > 0 ? spacing.xl : 0 }}
+    >
+      {accounts.filter(acc => acc.id !== excludeId).map(acc => {
+        const selected = selectedId === acc.id;
+        return (
+          <TouchableOpacity
+            key={acc.id}
+            onPress={() => onSelect(acc.id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={[{
+              backgroundColor: selected ? acc.color : colors.card,
+              borderRadius: borderRadius.lg,
+              padding: spacing.md,
+              marginRight: spacing.sm,
+              alignItems: 'center',
+              minWidth: 100,
+              borderWidth: 2,
+              borderColor: selected ? acc.color : colors.borderLight,
+            }]}
+          >
+            <Icon name="bank" size={18} color={selected ? onColor(acc.color) : colors.textSecondary} />
+            <Text style={[typography.styles.labelSmall, {
+              color: selected ? onColor(acc.color) : colors.text,
+              marginTop: 4, textAlign: 'center',
+            }]} numberOfLines={1}>
+              {acc.name}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
   );
 
   return (
@@ -217,39 +292,29 @@ export function AddTransactionScreen({ navigation, route }: Props) {
               {t('addTransaction.type')}
             </Text>
             <View style={[styles.typeRow, { marginBottom: spacing.xl }]}>
-              {TYPES.map(typeOpt => (
-                <TouchableOpacity
-                  key={typeOpt.key}
-                  onPress={() => setType(typeOpt.key)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: type === typeOpt.key }}
-                  style={[styles.typeBtn, {
-                    backgroundColor: type === typeOpt.key
-                      ? (typeOpt.key === 'income' ? `${colors.income}20` : `${colors.expense}20`)
-                      : colors.card,
-                    borderRadius: borderRadius.lg,
-                    borderWidth: 2,
-                    borderColor: type === typeOpt.key
-                      ? (typeOpt.key === 'income' ? colors.income : colors.expense)
-                      : colors.borderLight,
-                  }]}
-                >
-                  <Icon
-                    name={typeOpt.icon}
-                    size={24}
-                    color={type === typeOpt.key
-                      ? (typeOpt.key === 'income' ? colors.income : colors.expense)
-                      : colors.textSecondary}
-                  />
-                  <Text style={[typography.styles.titleSmall, {
-                    color: type === typeOpt.key
-                      ? (typeOpt.key === 'income' ? colors.income : colors.expense)
-                      : colors.textSecondary,
-                  }]}>
-                    {t(typeOpt.labelKey)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {typeOptions.map(typeOpt => {
+                const selected = type === typeOpt.key;
+                const tint = typeColor(typeOpt.key);
+                return (
+                  <TouchableOpacity
+                    key={typeOpt.key}
+                    onPress={() => setType(typeOpt.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[styles.typeBtn, {
+                      backgroundColor: selected ? `${tint}20` : colors.card,
+                      borderRadius: borderRadius.lg,
+                      borderWidth: 2,
+                      borderColor: selected ? tint : colors.borderLight,
+                    }]}
+                  >
+                    <Icon name={typeOpt.icon} size={24} color={selected ? tint : colors.textSecondary} />
+                    <Text numberOfLines={1} style={[typography.styles.titleSmall, { color: selected ? tint : colors.textSecondary }]}>
+                      {t(typeOpt.labelKey)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </Animated.View>
 
@@ -263,7 +328,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
               borderRadius: borderRadius.lg,
               marginBottom: spacing.xl,
               borderWidth: 1,
-              borderColor: parsedAmount > 0 ? (type === 'income' ? colors.income : colors.expense) : colors.border,
+              borderColor: parsedAmount > 0 ? typeColor(type) : colors.border,
             }]}>
               <Text style={[typography.styles.headlineSmall, { color: colors.textTertiary, paddingLeft: spacing.md }]}>R$</Text>
               <TextInput
@@ -288,7 +353,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
             <TextInput
               value={description}
               onChangeText={setDescription}
-              placeholder={t('addTransaction.descriptionPlaceholder')}
+              placeholder={isTransfer ? t('addTransaction.transferDefault') : t('addTransaction.descriptionPlaceholder')}
               placeholderTextColor={colors.placeholder}
               accessibilityLabel={t('addTransaction.description')}
               style={[{
@@ -298,7 +363,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
                 color: colors.inputText,
                 marginBottom: spacing.xl,
                 borderWidth: 1,
-                borderColor: description.trim() ? colors.primary : colors.border,
+                borderColor: description.trim() || isTransfer ? colors.primary : colors.border,
               }, typography.styles.bodyLarge]}
             />
           </Animated.View>
@@ -352,7 +417,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
           {/* Conta */}
           <Animated.View entering={FadeInDown.delay(200)}>
             <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
-              {t('addTransaction.account')}
+              {isTransfer ? t('addTransaction.fromAccount') : t('addTransaction.account')}
             </Text>
             {accounts.length === 0 && (
               <View style={{
@@ -376,41 +441,21 @@ export function AddTransactionScreen({ navigation, route }: Props) {
                 />
               </View>
             )}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={{ marginBottom: accounts.length > 0 ? spacing.xl : 0 }}
-            >
-              {accounts.map(acc => (
-                <TouchableOpacity
-                  key={acc.id}
-                  onPress={() => setAccountId(acc.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: accountId === acc.id }}
-                  style={[{
-                    backgroundColor: accountId === acc.id ? acc.color : colors.card,
-                    borderRadius: borderRadius.lg,
-                    padding: spacing.md,
-                    marginRight: spacing.sm,
-                    alignItems: 'center',
-                    minWidth: 100,
-                    borderWidth: 2,
-                    borderColor: accountId === acc.id ? acc.color : colors.borderLight,
-                  }]}
-                >
-                  <Icon name="bank" size={18} color={accountId === acc.id ? onColor(acc.color) : colors.textSecondary} />
-                  <Text style={[typography.styles.labelSmall, {
-                    color: accountId === acc.id ? onColor(acc.color) : colors.text,
-                    marginTop: 4, textAlign: 'center',
-                  }]} numberOfLines={1}>
-                    {acc.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            {renderAccountChips(accountId, setAccountId)}
+            {isTransfer && accounts.length > 0 && (
+              <>
+                <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
+                  {t('addTransaction.toAccount')}
+                </Text>
+                {renderAccountChips(toAccountId, setToAccountId, accountId)}
+                <Text style={[typography.styles.caption, { color: colors.textTertiary, marginTop: -spacing.md, marginBottom: spacing.xl }]}>
+                  {t('addTransaction.transferHint')}
+                </Text>
+              </>
+            )}
           </Animated.View>
 
+          {!isTransfer && (<>
           {/* Categoria */}
           <Animated.View entering={FadeInDown.delay(250)}>
             <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
@@ -533,6 +578,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
               </View>
             </Animated.View>
           )}
+          </>)}
         </ScrollView>
       </View>
     </KeyboardAvoidingView>

@@ -278,7 +278,8 @@ export const InsightService = {
     const insights: Insight[] = [];
     const cur  = now();
     const prev = prevMonth(cur.year, cur.month);
-    const transactions = allTransactions.filter(t => t.type !== 'adjustment');
+    // Ajustes e transferências só mudam saldo: não entram nas comparações de gasto.
+    const transactions = allTransactions.filter(t => t.type !== 'adjustment' && t.type !== 'transfer');
 
     const isCurMonth  = (d: Date) => d.getFullYear() === cur.year  && d.getMonth() + 1 === cur.month;
     const isPrevMonth = (d: Date) => d.getFullYear() === prev.year && d.getMonth() + 1 === prev.month;

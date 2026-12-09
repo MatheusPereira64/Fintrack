@@ -59,10 +59,12 @@ export const useBudgetStore = create<BudgetState>((set, get) => ({
   syncSpent: async (year, month) => {
     const catSpending = await TransactionRepository.spendingByCategory(year, month);
     const spendMap = new Map(catSpending.map(c => [c.categoryId, c.total]));
+    // O orçamento geral (sem categoria) acompanha todas as despesas do mês.
+    const totalSpent = catSpending.reduce((sum, c) => sum + c.total, 0);
     const pending: Array<{ id: number; spent: number }> = [];
 
     for (const budget of get().budgets) {
-      const spent = budget.categoryId ? (spendMap.get(budget.categoryId) ?? 0) : 0;
+      const spent = budget.categoryId ? (spendMap.get(budget.categoryId) ?? 0) : totalSpent;
       if (Math.abs(spent - budget.spent) > 0.01) {
         pending.push({ id: budget.id, spent });
       }

@@ -20,6 +20,7 @@ import { NotificationManager }    from './services/NotificationManager';
 import { RecurringService }       from './services/RecurringService';
 import { UpdateService }          from './services/UpdateService';
 import { ReminderService }        from './services/ReminderService';
+import { useBillStore }           from './store/billStore';
 
 type BootstrapStatus = 'loading' | 'ready' | 'error';
 
@@ -38,13 +39,15 @@ export default function App() {
   const refreshReviewCounts = useReviewStore(s => s.refreshCounts);
   const accounts        = useAccountStore(s => s.accounts);
   const billReminders   = useSettingsStore(s => s.settings?.billRemindersEnabled ?? false);
+  const bills           = useBillStore(s => s.bills);
+  const loadBills       = useBillStore(s => s.loadBills);
 
   // Reagenda os lembretes de fatura sempre que as contas ou a opção mudam
   // (e a cada abertura, já que o Android apaga os alarmes ao reiniciar).
   useEffect(() => {
     if (status !== 'ready') return;
-    ReminderService.sync(accounts, billReminders).catch(err => Logger.warn('App', 'Falha ao agendar lembretes', err));
-  }, [status, accounts, billReminders]);
+    ReminderService.sync(accounts, billReminders, bills).catch(err => Logger.warn('App', 'Falha ao agendar lembretes', err));
+  }, [status, accounts, billReminders, bills]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +67,7 @@ export default function App() {
           loadByMonth(now.getFullYear(), now.getMonth() + 1),
           loadBudgets(),
           loadGoals(),
+          loadBills().catch(() => undefined),
         ]);
 
         loadMonthlyTotals();

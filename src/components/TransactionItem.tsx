@@ -29,14 +29,16 @@ export const TransactionItem = memo(function TransactionItem({
   const category  = transaction.categoryId ? getCategoryById(transaction.categoryId) : undefined;
   const isIncome  = transaction.amount > 0;
   const isAdjustment = transaction.type === 'adjustment';
-  // Ajuste de saldo não é receita nem despesa: aparece neutro.
-  const amtColor  = isAdjustment ? colors.textSecondary : isIncome ? colors.income : colors.expense;
-  const catIcon   = isAdjustment
-    ? 'refresh'
+  const isTransfer   = transaction.type === 'transfer';
+  // Ajuste de saldo e transferência não são receita nem despesa: aparecem neutros.
+  const isNeutralTx = isAdjustment || isTransfer;
+  const amtColor  = isNeutralTx ? colors.textSecondary : isIncome ? colors.income : colors.expense;
+  const catIcon   = isAdjustment ? 'refresh'
+    : isTransfer ? 'transfer'
     : resolveCategoryIcon(category?.name ?? category?.icon, isIncome ? 'income' : 'expense');
-  const catColor  = isAdjustment ? colors.textSecondary : category?.color ?? colors.primary;
+  const catColor  = isNeutralTx ? colors.textSecondary : category?.color ?? colors.primary;
   const metaParts = [
-    isAdjustment ? t('transactionItem.adjustment') : category?.name,
+    isAdjustment ? t('transactionItem.adjustment') : isTransfer ? t('transactionItem.transfer') : category?.name,
     transaction.bankName,
     showDate ? formatDate(transaction.date, 'short') : undefined,
   ].filter(Boolean);

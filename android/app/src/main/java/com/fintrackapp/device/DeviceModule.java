@@ -1,8 +1,6 @@
 package com.fintrackapp.device;
 
 import android.app.Activity;
-import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -152,24 +150,14 @@ public class DeviceModule extends ReactContextBaseJavaModule {
 
     // ── Lembretes ─────────────────────────────────────────────────────────────
 
-    private PendingIntent reminderIntent(int id, String title, String body) {
-        ReactApplicationContext context = getReactApplicationContext();
-        Intent intent = new Intent(context, ReminderReceiver.class);
-        intent.putExtra(ReminderReceiver.EXTRA_ID, id);
-        intent.putExtra(ReminderReceiver.EXTRA_TITLE, title);
-        intent.putExtra(ReminderReceiver.EXTRA_BODY, body);
-        return PendingIntent.getBroadcast(
-            context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
-    /** Agenda um lembrete; o mesmo id substitui o anterior. Horário aproximado (sem alarme exato). */
+    /** Agenda um lembrete; o mesmo id substitui o anterior. Horário aproximado (sem alarme exato).
+     *  Fica salvo para o BootReceiver reagendar se o aparelho reiniciar. */
     @ReactMethod
     public void scheduleReminder(int id, double atMillis, String title, String body, String channelName, Promise promise) {
         try {
             ReactApplicationContext context = getReactApplicationContext();
             ReminderReceiver.ensureChannel(context, channelName);
-            AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (long) atMillis, reminderIntent(id, title, body));
+            ReminderStore.schedule(context, id, (long) atMillis, title, body);
             promise.resolve(true);
         } catch (Exception e) {
             promise.reject("REMINDER_ERROR", e.getMessage());
@@ -179,8 +167,7 @@ public class DeviceModule extends ReactContextBaseJavaModule {
     @ReactMethod
     public void cancelReminder(int id, Promise promise) {
         try {
-            AlarmManager alarms = (AlarmManager) getReactApplicationContext().getSystemService(Context.ALARM_SERVICE);
-            alarms.cancel(reminderIntent(id, "", ""));
+            ReminderStore.cancel(getReactApplicationContext(), id);
             promise.resolve(true);
         } catch (Exception e) {
             promise.reject("REMINDER_ERROR", e.getMessage());

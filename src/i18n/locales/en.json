@@ -142,7 +142,19 @@
       "health": "Health",
       "electronics": "Electronics",
       "purchase": "Special purchase"
-    }
+    },
+    "monthlyContribution": "Save per month (optional)",
+    "planDone": "Goal reached!",
+    "planEta": "At this pace, done by {{date}}",
+    "planBehind": "To hit the deadline, save {{amount}}/month",
+    "planNeeded": "Save {{amount}}/month to hit the deadline",
+    "perMonth": "{{amount}}/month",
+    "deposit": "Save",
+    "depositA11y": "Save money toward {{title}}",
+    "depositTitle": "Save toward goal",
+    "depositMessage": "How much did you save for \"{{title}}\"?",
+    "depositHint": "This only updates the goal progress. If the money left an account, record a transfer.",
+    "depositInvalid": "Enter an amount greater than zero."
   },
   "preferences": {
     "title": "Preferences",
@@ -353,7 +365,12 @@
     "installmentOf": "{{current}} of {{total}}",
     "originalNotification": "Original notification",
     "adjustment": "Balance adjustment",
-    "adjustmentHint": "Corrects the account balance. Not counted as income, expense or in monthly averages."
+    "adjustmentHint": "Corrects the account balance. Not counted as income, expense or in monthly averages.",
+    "transfer": "Transfer",
+    "fromAccount": "From",
+    "toAccount": "To",
+    "transferHint": "Transfer between your accounts: not included in income and expense totals.",
+    "deleteTransferMessage": "Both sides of the transfer will be deleted and the account balances restored."
   },
   "addTransaction": {
     "editTitle": "Edit transaction",
@@ -384,7 +401,12 @@
     "applyRuleTitle": "Apply to similar ones?",
     "applyRuleMessage": "There are {{count}} \"{{description}}\" transactions without a category. Mark them all as {{category}}? New ones will come in that way.",
     "applyRuleSkip": "Not now",
-    "applyRuleConfirm": "Apply"
+    "applyRuleConfirm": "Apply",
+    "transfer": "Transfer",
+    "transferDefault": "Transfer between accounts",
+    "fromAccount": "From account",
+    "toAccount": "To account",
+    "transferHint": "Not counted as income or expense. Use it to pay the card bill or move money to savings."
   },
   "swipeableTransaction": {
     "deleteTitle": "Delete transaction",
@@ -393,7 +415,8 @@
   "transactionItem": {
     "auto": "auto",
     "installment": "{{current}}/{{total}}",
-    "adjustment": "Balance adjustment"
+    "adjustment": "Balance adjustment",
+    "transfer": "Transfer"
   },
   "accountCredit": {
     "title": "Invoice & installments",
@@ -426,7 +449,13 @@
     "categoryOptional": "Category (optional)",
     "general": "General",
     "invalidAmount": "Enter a valid budget amount.",
-    "createError": "Could not create the budget."
+    "createError": "Could not create the budget.",
+    "envelopeToAssign": "Income not yet assigned",
+    "envelopeOverAssigned": "Assigned beyond income",
+    "envelopeSummary": "{{allocated}} assigned of {{income}}",
+    "envelopeIncomePlanned": "Income from preferences",
+    "envelopeIncomeActual": "Income received this month",
+    "envelopeAvailable": "{{amount}} left to spend in envelopes"
   },
   "categories": {
     "title": "Categories",
@@ -512,7 +541,11 @@
     "sectionNotifications": "Bank notifications",
     "sectionApp": "App",
     "subscriptions": "Subscriptions",
-    "subscriptionsSubtitle": "Charges that repeat every month"
+    "subscriptionsSubtitle": "Charges that repeat every month",
+    "bills": "Bills to pay",
+    "billsSubtitle": "Bills and fixed costs with reminders",
+    "yearReport": "Year in review",
+    "yearReportSubtitle": "Your year in numbers"
   },
   "settings": {
     "title": "Settings",
@@ -603,7 +636,11 @@
     "doneTitle": "Import complete",
     "doneMessage": "{{count}} transaction imported successfully.",
     "doneMessagePlural": "{{count}} transactions imported successfully.",
-    "importError": "Failed to import transactions."
+    "importError": "Failed to import transactions.",
+    "duplicate": "Already in the app",
+    "duplicatesFound_one": "{{count}} row is already in the app and was unchecked",
+    "duplicatesFound_other": "{{count}} rows are already in the app and were unchecked",
+    "intoAccount": "Import into:"
   },
   "export": {
     "title": "Export data",
@@ -857,17 +894,81 @@
   },
   "reminders": {
     "channel": "Bill reminders",
-    "setting": "Card bill due reminder",
-    "settingSubtitle": "Notifies 3 days before and on the due date",
+    "setting": "Due date reminders",
+    "settingSubtitle": "Card bill (3 days before and on the day) and bills to pay (1 day before and on the day)",
     "permissionDenied": "Allow FinTrack notifications in Android settings to get reminders.",
     "beforeTitle": "{{name}} bill is due soon",
     "beforeBody": "{{days}} days until the due date (day {{day}}).",
     "beforeBodyAmount": "{{days}} days until the due date (day {{day}}). Bill: {{amount}}.",
     "dueTitle": "{{name}} bill is due today",
-    "dueBody": "Pay today to avoid interest and fees."
+    "dueBody": "Pay today to avoid interest and fees.",
+    "billBeforeTitle": "{{name}} is due tomorrow",
+    "billBeforeBody": "Amount: {{amount}}.",
+    "billDueTitle": "{{name}} is due today",
+    "billDueBody": "Amount: {{amount}}. Tap to mark it as paid in FinTrack."
   },
   "widget": {
     "title": "{{month}} result",
     "add": "+ Add"
+  },
+  "bills": {
+    "title": "Bills to pay",
+    "new": "New bill",
+    "editTitle": "Edit bill",
+    "openThisMonth": "Open until the end of the month",
+    "overdueCount_one": "{{count}} overdue bill",
+    "overdueCount_other": "{{count}} overdue bills",
+    "emptyTitle": "No bills yet",
+    "emptyHint": "Add rent, power, internet or other bills and get a reminder before they are due.",
+    "statusOverdue": "Overdue",
+    "statusToday": "Due today",
+    "statusPaid": "Paid",
+    "inDays_one": "Due tomorrow",
+    "inDays_other": "Due in {{count}} days",
+    "repeatNone": "Once",
+    "repeatMonthly": "Monthly",
+    "repeatYearly": "Yearly",
+    "pay": "Pay",
+    "payAction": "Pay {{name}}",
+    "validationError": "Enter the bill name and amount.",
+    "saveError": "Could not save the bill.",
+    "payError": "Could not record the payment.",
+    "deleteTitle": "Delete bill",
+    "deleteMessage": "Delete \"{{name}}\"? Expenses already recorded stay in your history.",
+    "name": "Name",
+    "namePlaceholder": "E.g. Rent, Power, Internet",
+    "amount": "Amount",
+    "dueDate": "Due date",
+    "repeat": "Repeat",
+    "category": "Category (optional)",
+    "payTitle": "Pay bill",
+    "confirmPay": "Confirm payment",
+    "payMessage": "Record the payment of {{name}} ({{amount}}) as an expense today.",
+    "payFrom": "Pay with",
+    "noAccounts": "Add an account first, in the Accounts tab.",
+    "payHintRecurring": "Once paid, the due date moves to the next period.",
+    "payHintOnce": "Once paid, the bill is marked as paid.",
+    "cardTitle": "Bills due soon",
+    "more_one": "and {{count}} more bill",
+    "more_other": "and {{count}} more bills"
+  },
+  "yearReport": {
+    "title": "Year in review",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "empty": "No transactions in {{year}}.",
+    "saved": "You saved this year",
+    "overspent": "Spent more than you earned",
+    "savingsRate": "{{rate}} of income left over",
+    "income": "Income",
+    "expense": "Expenses",
+    "byMonth": "Month by month",
+    "highlights": "Highlights",
+    "topMonth": "Most expensive month: {{month}} ({{amount}})",
+    "bestMonth": "Best month: {{month}} ({{amount}} left over)",
+    "avgExpense": "Average monthly spending: {{amount}}",
+    "largest": "Largest expense: {{description}}, {{amount}} on {{date}}",
+    "topCategories": "Where the money went",
+    "share": "{{percent}} of expenses"
   }
 }
