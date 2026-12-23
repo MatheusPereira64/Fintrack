@@ -9,17 +9,26 @@ import { getBankConfig, normalizeBankName } from './BankRegistry';
 import { CategoryRuleRepository } from '../../../database/repositories/CategoryRuleRepository';
 import { toLocalISODate } from '../../../utils/date';
 
+export const CARD_PURCHASE_CATEGORY = 'Compra Crédito';
+
+/**
+ * Conta do banco que enviou o aviso. Quando há conta e cartão do mesmo banco,
+ * compra no crédito vai para o cartão e o resto vai para a conta.
+ */
 export function resolveAccount(
   accounts: Account[],
   parsed: ParsedTransaction,
   packageName: string,
+  onCard = parsed.category === CARD_PURCHASE_CATEGORY,
 ): Account | undefined {
+  const isPreferred = (a: Account) => (a.type === 'credit_card') === onCard;
+  const byPreference = [...accounts.filter(isPreferred), ...accounts.filter(a => !isPreferred(a))];
   const bankFromPkg = getBankConfig(packageName)?.name;
   const targets = [parsed.bankName, bankFromPkg].filter(Boolean) as string[];
 
   for (const target of targets) {
     const norm = normalizeBankName(target);
-    const match = accounts.find(a => {
+    const match = byPreference.find(a => {
       if (!a.bankName && !a.name) return false;
       const byBank = a.bankName ? normalizeBankName(a.bankName) : '';
       const byName = normalizeBankName(a.name);
@@ -51,6 +60,7 @@ export async function persistParsedTransaction(
     title: string;
     text: string;
     timestamp: number;
+    onCard?: boolean;
   },
 ): Promise<PersistResult> {
   const accounts = await getAccountsCached();
@@ -58,7 +68,7 @@ export async function persistParsedTransaction(
     throw new Error('Nenhuma conta cadastrada');
   }
 
-  const account = resolveAccount(accounts, parsed, opts.packageName);
+  const account = resolveAccount(accounts, parsed, opts.packageName, opts.onCard);
   if (!account) {
     throw new Error('Nenhuma conta cadastrada');
   }

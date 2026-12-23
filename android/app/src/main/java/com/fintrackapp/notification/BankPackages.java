@@ -14,10 +14,10 @@ public final class BankPackages {
     private BankPackages() {}
 
     public static final Set<String> ALL = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        // Nubank (atual + legado)
+        // Nubank
         "com.nu.production",
         "com.nubank.nubank",
-        // Inter
+        // Banco Inter
         "br.com.intermedium",
         "com.bancointer.banking",
         // Itaú
@@ -26,38 +26,50 @@ public final class BankPackages {
         "com.itau.empresas",
         "br.com.itau",
         "br.com.itau.personnalite",
-        // Bradesco / Next
+        // Bradesco
         "com.bradesco",
         "com.bradesco.prime",
         "br.com.bradesco",
-        "br.com.bradesco.next",
         // Banco do Brasil
-        "com.bb.android",
         "br.com.bb.android",
+        "com.bb.android",
         // Santander
         "com.santander.app",
         "com.santander.way",
-        // C6
-        "br.com.c6bank.app",
+        // C6 Bank
         "com.c6bank.app",
-        // Caixa
+        "br.com.c6bank.app",
+        // Caixa Econômica
+        "br.com.gabba.Caixa",
         "br.gov.caixa.internet.smartphones",
         "br.gov.caixa.internet",
-        "br.com.gabba.Caixa",
-        // Carteiras / digitais
+        // Caixa Tem
+        "br.gov.caixa.tem",
+        // Mercado Pago
         "com.mercadopago.wallet",
+        // PicPay
         "com.picpay",
-        "br.com.original.bank",
+        // Next
+        "br.com.bradesco.next",
+        // PagBank
         "br.com.uol.ps.myaccount",
-        "br.com.neon.app",
-        "com.neon.bank.android.prd",
+        // Neon
+        "br.com.neon",
+        // Sicoob
+        "br.com.sicoobnet",
+        // Sicredi
+        "br.com.sicredimobi.smart",
+        "br.com.sicredi.app",
+        // BTG Pactual
+        "com.btg.pactual.banking",
+        // XP
+        "br.com.xp.carteira",
+        // Méliuz
+        "br.com.meliuz",
+        // Banco Original
+        "br.com.original.bank",
+        // Will Bank
         "com.willbank",
-        "br.com.willbank",
-        // Outros comuns
-        "br.com.sicoob.sisbr",
-        "br.com.sicoob.mobile",
-        "br.com.sicredi.mobile",
-        "com.xpi.app",
-        "br.com.meliuz"
+        "br.com.willbank"
     )));
 }

@@ -19,6 +19,7 @@ import { Transaction, TransactionType } from '../../../models/types';
 import { formatDate, parseLocalISODate, toLocalISODate } from '../../../utils/date';
 import { onColor } from '../../../utils/contrast';
 import { TransactionRepository } from '../../../database/repositories/TransactionRepository';
+import { parseAmount } from '../../../utils/currency';
 
 const TYPES: Array<{ key: TransactionType; labelKey: string; icon: AppIconName }> = [
   { key: 'expense', labelKey: 'addTransaction.expense', icon: 'expense' },
@@ -80,10 +81,7 @@ export function AddTransactionScreen({ navigation, route }: Props) {
   );
   const showInstallments = selectedAccount?.type === 'credit_card' && type !== 'transfer';
 
-  const parsedAmount = useMemo(() => {
-    const cleaned = amount.replace(/[^\d,]/g, '').replace(',', '.');
-    return parseFloat(cleaned) || 0;
-  }, [amount]);
+  const parsedAmount = useMemo(() => Math.abs(parseAmount(amount)), [amount]);
 
   const isValid = isTransfer
     ? parsedAmount > 0 && accountId !== undefined && toAccountId !== undefined && toAccountId !== accountId

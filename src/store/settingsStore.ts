@@ -40,7 +40,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         const saved = JSON.parse(raw) as Partial<UserSettings>;
         set({ settings: { ...defaultSettings, ...saved }, isLoading: false });
       } else {
-        set({ isLoading: false });
+        set({ settings: defaultSettings, isLoading: false });
       }
     } catch {
       set({ isLoading: false });

@@ -30,26 +30,51 @@ export function formatCurrency(
  * Converte string "R$ 1.234,56" para número 1234.56
  */
 export function parseBRL(raw: string): number {
-  const cleaned = raw
-    .replace(/[^\d,]/g, '')
-    .replace(',', '.');
-  return parseFloat(cleaned) || 0;
+  return Math.abs(parseAmount(raw));
 }
 
 /**
- * Converte string de valor com vírgula decimal para número
- * Suporta formatos: "53,90" | "1.234,56" | "1234.56"
+ * Lê um valor em dinheiro digitado ou importado, arredondado em centavos.
+ * É o único leitor de valores do app: use-o em todo campo de dinheiro.
+ *
+ * "53,90" | "1.234,56" | "1,234.56" | "1234.56" | "12.50" | "-R$ 1.234,56"
+ *
+ * Com um único ponto e sem vírgula, três casas depois dele indicam milhar
+ * ("1.500" = 1500); qualquer outra quantidade indica centavos ("12.50" = 12,5).
  */
 export function parseAmount(raw: string): number {
   if (!raw) return 0;
-  const str = raw.trim();
-  // Formato BR: 1.234,56
-  if (/^\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(str)) {
-    return parseFloat(str.replace(/\./g, '').replace(',', '.'));
+  const negative = /^[^\d]*[-−]/.test(raw);
+  const str = raw.replace(/[^\d.,]/g, '');
+  const lastComma = str.lastIndexOf(',');
+  const lastDot = str.lastIndexOf('.');
+
+  let decimalAt = -1;
+  if (lastComma >= 0 && lastDot >= 0) {
+    decimalAt = Math.max(lastComma, lastDot);
+  } else if (lastComma >= 0) {
+    decimalAt = str.indexOf(',') === lastComma ? lastComma : -1;
+  } else if (lastDot >= 0) {
+    const thousands = /^[1-9]\d{0,2}(\.\d{3})+$/.test(str);
+    decimalAt = thousands || str.indexOf('.') !== lastDot ? -1 : lastDot;
   }
-  // Já é número válido
-  const num = parseFloat(str.replace(',', '.'));
-  return isNaN(num) ? 0 : num;
+
+  const digits = (part: string) => part.replace(/\D/g, '');
+  const normalized = decimalAt < 0
+    ? digits(str)
+    : `${digits(str.slice(0, decimalAt))}.${digits(str.slice(decimalAt + 1))}`;
+  const value = Math.round((parseFloat(normalized) || 0) * 100) / 100;
+  return negative && value !== 0 ? -value : value;
+}
+
+/** Lê uma taxa em %: aqui ponto e vírgula são sempre decimais ("1.125" = 1,125). */
+export function parseRate(raw: string): number {
+  return parseFloat((raw ?? '').replace(',', '.')) || 0;
+}
+
+/** Valor pronto para preencher um campo de dinheiro: 1234.5 → "1234,50". */
+export function toAmountInput(value: number | null | undefined): string {
+  return value == null ? '' : value.toFixed(2).replace('.', ',');
 }
 
 /**

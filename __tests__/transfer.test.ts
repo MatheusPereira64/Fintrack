@@ -39,7 +39,7 @@ jest.mock('../src/database/repositories/CategoryRuleRepository', () => ({
 import { TransactionRepository } from '../src/database/repositories/TransactionRepository';
 import { CategoryRuleRepository } from '../src/database/repositories/CategoryRuleRepository';
 
-const balanceMoves = () => mockCalls.filter(c => c.sql.startsWith('UPDATE accounts SET balance')).map(c => c.params);
+const balanceMoves = () => mockCalls.filter(c => c.sql.startsWith('UPDATE accounts SET balance')).map(c => [c.params[0], c.params[2]]);
 
 beforeEach(() => { mockCalls.length = 0; mockRows.clear(); mockState.nextId = 100; });
 
@@ -63,7 +63,7 @@ test('apagar um lado apaga os dois e devolve os saldos', async () => {
   mockCalls.length = 0;
   const removed = await TransactionRepository.delete(out.id);
   expect(removed.sort()).toEqual([100, 101]);
-  expect(balanceMoves()).toEqual([[-800, 1], [800, 2]]);
+  expect(balanceMoves()).toEqual([[800, 1], [-800, 2]]);
   expect(mockRows.size).toBe(0);
 });
 

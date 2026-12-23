@@ -42,9 +42,12 @@ export async function setInformedBalance(
 }
 
 export function hasBalanceDivergence(account: {
+  type?: Account['type'];
   balance: number;
   informedBalance?: number;
 }, threshold = 0.01): boolean {
+  // No cartão só existe a dívida calculada; não há saldo do banco para comparar.
+  if (account.type === 'credit_card') return false;
   const informed = account.informedBalance ?? account.balance;
   return Math.abs(informed - account.balance) >= threshold;
 }
@@ -59,16 +62,16 @@ export interface NetWorth {
 
 /**
  * Patrimônio líquido: o que há nas contas menos a dívida dos cartões.
- * A dívida do cartão é o maior entre o limite usado e a fatura informada.
+ * Pagar a fatura por transferência tira dos dois lados e não muda o total.
  */
 export function computeNetWorth(
-  accounts: Array<Pick<Account, 'type' | 'balance' | 'informedBalance' | 'usedLimit' | 'invoiceAmount'>>,
+  accounts: Array<Pick<Account, 'type' | 'balance'>>,
 ): NetWorth {
   let assets = 0;
   let cardDebt = 0;
   for (const account of accounts) {
     if (account.type === 'credit_card') {
-      cardDebt += Math.max(resolveUsedLimit(account), account.invoiceAmount ?? 0);
+      cardDebt += resolveUsedLimit(account);
     } else {
       assets += account.balance;
     }

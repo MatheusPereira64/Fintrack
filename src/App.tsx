@@ -72,9 +72,10 @@ export default function App() {
 
         loadMonthlyTotals();
 
-        RecurringService.processCurrentMonth().then(n => {
+        RecurringService.processDue().then(n => {
           if (n > 0 && !cancelled) {
             loadByMonth(now.getFullYear(), now.getMonth() + 1);
+            loadAccounts();
           }
         });
 

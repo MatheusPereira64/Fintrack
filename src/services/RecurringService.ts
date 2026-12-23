@@ -6,14 +6,41 @@ import { AccountRepository }     from '../database/repositories/AccountRepositor
 import { NotificationRepository } from '../database/repositories/NotificationRepository';
 import { Logger }                 from './LoggerService';
 import i18n from '../i18n/config';
+import { Transaction } from '../models/types';
+import { parseLocalISODate, toLocalISODate } from '../utils/date';
+
+/** Sem abrir o app por mais tempo que isto, o que ficou para trás não é recriado. */
+const MAX_CATCH_UP_MONTHS = 12;
+
+/**
+ * Vencimentos de uma recorrência depois da última ocorrência, até hoje.
+ * O dia original é mantido: dia 31 vira 28 em fevereiro e volta a 31 em março.
+ */
+export function dueOccurrences(
+  template: Pick<Transaction, 'date' | 'recurringDay'>,
+  today: Date = new Date(),
+): string[] {
+  const last = parseLocalISODate(template.date.slice(0, 10));
+  const day = template.recurringDay ?? last.getDate();
+  const todayISO = toLocalISODate(today);
+  const dates: string[] = [];
+  for (let back = MAX_CATCH_UP_MONTHS - 1; back >= 0; back--) {
+    const year = today.getFullYear();
+    const month = today.getMonth() - back;
+    if (new Date(year, month, 1) <= last) continue;
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const date = toLocalISODate(new Date(year, month, Math.min(day, lastDay)));
+    if (date <= todayISO) dates.push(date);
+  }
+  return dates;
+}
 
 export const RecurringService = {
-  async processCurrentMonth(): Promise<number> {
-    const now       = new Date();
-    const year      = now.getFullYear();
-    const month     = now.getMonth() + 1;
-    const today     = now.toISOString().slice(0, 10);
-    const monthStr  = `${year}-${String(month).padStart(2, '0')}`;
+  /** Lança as recorrências que já venceram; as futuras esperam o dia chegar. */
+  async processDue(): Promise<number> {
+    const now   = new Date();
+    const year  = now.getFullYear();
+    const month = now.getMonth() + 1;
 
     let created = 0;
 
@@ -21,33 +48,31 @@ export const RecurringService = {
       const recurring = await TransactionRepository.findRecurringTemplates();
       if (recurring.length === 0) return 0;
 
-      const thisMonth = await TransactionRepository.findByMonth(year, month);
-      const thisMonthKeys = new Set(thisMonth.map(t => `${t.description}|${t.accountId}`));
       const accounts = await AccountRepository.findAll();
       const accountIds = new Set(accounts.map(a => a.id));
 
       for (const tx of recurring) {
-        const key = `${tx.description}|${tx.accountId}`;
-        if (thisMonthKeys.has(key)) continue;
-        if (tx.date.startsWith(monthStr)) continue;
         if (!accountIds.has(tx.accountId)) continue;
 
-        const newDate = `${monthStr}-${String(tx.date.slice(8, 10)).padStart(2, '0')}`;
+        for (const date of dueOccurrences(tx, now)) {
+          // Já lançada à mão naquele mês.
+          if (await TransactionRepository.existsInMonth(tx.description, tx.accountId, date)) continue;
 
-        await TransactionRepository.insert({
-          accountId:   tx.accountId,
-          categoryId:  tx.categoryId,
-          date:        newDate > today ? today : newDate,
-          amount:      tx.amount,
-          description: tx.description,
-          type:        tx.type,
-          isRecurring: true,
-          bankName:    tx.bankName,
-        });
+          await TransactionRepository.insert({
+            accountId:    tx.accountId,
+            categoryId:   tx.categoryId,
+            date,
+            amount:       tx.amount,
+            description:  tx.description,
+            type:         tx.type,
+            isRecurring:  true,
+            recurringDay: tx.recurringDay ?? undefined,
+            bankName:     tx.bankName,
+          });
 
-        created++;
-        thisMonthKeys.add(key);
-        Logger.info('RecurringService', `Criada recorrência: ${tx.description}`);
+          created++;
+          Logger.info('RecurringService', `Criada recorrência: ${tx.description}`);
+        }
       }
 
       if (created > 0) {

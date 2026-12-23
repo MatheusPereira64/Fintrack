@@ -250,7 +250,7 @@
     "creditLimit": "Límite de la tarjeta",
     "usedLimit": "Límite utilizado",
     "usedLimitPlaceholder": "Importe usado del límite",
-    "usedLimitHint": "Indica manualmente. Si está vacío, la app usa el saldo (valor absoluto).",
+    "usedLimitHint": "Total que debes en la tarjeta. Después la app lo actualiza sola: las compras lo aumentan y los pagos de la factura lo reducen.",
     "invoiceAmount": "Factura actual",
     "invoiceAmountPlaceholder": "Importe de la factura abierta/cerrada",
     "closingDay": "Día de cierre",
@@ -427,7 +427,7 @@
     "dueDay": "Vencimiento",
     "dayOfMonth": "Día {{day}}",
     "usedLimit": "Límite utilizado",
-    "manualOverrideHint": "Saldo, factura y límites se pueden ajustar manualmente al editar la cuenta.",
+    "manualOverrideHint": "Las compras registradas aumentan estos valores y los pagos los reducen. Si no coinciden con el banco, corrígelos al editar la cuenta.",
     "upcomingInstallments": "Próximas cuotas",
     "upcomingHint": "Proyección según compras a plazos registradas (próximos 12 meses).",
     "noInstallments": "No hay cuotas futuras.",
@@ -611,7 +611,7 @@
     "resetMessage": "Esta acción es irreversible. Todas las transacciones, cuentas y configuraciones se eliminarán permanentemente.",
     "resetAction": "Restablecer",
     "resetDoneTitle": "Completado",
-    "resetDoneMessage": "Todos los datos fueron eliminados. Reinicia la app.",
+    "resetDoneMessage": "Todos los datos fueron eliminados.",
     "resetError": "Error al restablecer los datos.",
     "langHint": "La interfaz se actualiza de inmediato al cambiar el idioma."
   },
@@ -743,7 +743,9 @@
     "budgetExceededMessage": "Superó el presupuesto de {{category}}: {{amount}}",
     "categoryFallback": "categoría",
     "reviewQueuedTitle": "Notificación para revisar",
-    "reviewQueuedMessage": "{{bank}}: {{description}}"
+    "reviewQueuedMessage": "{{bank}}: {{description}}",
+    "cardPaymentTitle": "Pago de factura detectado",
+    "cardPaymentMessage": "{{bank}}: regístralo como transferencia de tu cuenta a la tarjeta, para que no cuente como gasto otra vez."
   },
   "reviewQueue": {
     "title": "Revisión de notificaciones",

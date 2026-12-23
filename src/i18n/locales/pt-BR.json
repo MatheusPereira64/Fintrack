@@ -250,7 +250,7 @@
     "creditLimit": "Limite do cartão",
     "usedLimit": "Limite utilizado",
     "usedLimitPlaceholder": "Valor usado do limite",
-    "usedLimitHint": "Informe manualmente. Se vazio, o app usa o saldo (valor absoluto).",
+    "usedLimitHint": "Total que você deve no cartão. Depois disso o app atualiza sozinho: compras aumentam, pagamentos da fatura diminuem.",
     "invoiceAmount": "Fatura atual",
     "invoiceAmountPlaceholder": "Valor da fatura aberta/fechada",
     "closingDay": "Dia de fechamento",
@@ -427,7 +427,7 @@
     "dueDay": "Vencimento",
     "dayOfMonth": "Dia {{day}}",
     "usedLimit": "Limite utilizado",
-    "manualOverrideHint": "Saldo, fatura e limites podem ser ajustados manualmente na edição da conta.",
+    "manualOverrideHint": "Compras lançadas aumentam estes valores e pagamentos diminuem. Se não bater com o banco, corrija na edição da conta.",
     "upcomingInstallments": "Próximas parcelas",
     "upcomingHint": "Projeção com base nas compras parceladas cadastradas (próximos 12 meses).",
     "noInstallments": "Nenhuma parcela futura encontrada.",
@@ -611,7 +611,7 @@
     "resetMessage": "Esta ação é irreversível. Todas as transações, contas e configurações serão apagadas permanentemente.",
     "resetAction": "Resetar",
     "resetDoneTitle": "Concluído",
-    "resetDoneMessage": "Todos os dados foram removidos. Reinicie o app.",
+    "resetDoneMessage": "Todos os dados foram removidos.",
     "resetError": "Falha ao resetar os dados.",
     "langHint": "A interface é atualizada imediatamente ao trocar o idioma."
   },
@@ -743,7 +743,9 @@
     "budgetExceededMessage": "Você ultrapassou o orçamento de {{category}}: {{amount}}",
     "categoryFallback": "categoria",
     "reviewQueuedTitle": "Notificação para revisar",
-    "reviewQueuedMessage": "{{bank}}: {{description}}"
+    "reviewQueuedMessage": "{{bank}}: {{description}}",
+    "cardPaymentTitle": "Pagamento de fatura identificado",
+    "cardPaymentMessage": "{{bank}}: registre como transferência da sua conta para o cartão, para não contar como gasto de novo."
   },
   "reviewQueue": {
     "title": "Revisão de notificações",

@@ -11,6 +11,7 @@ import { formatCurrency } from '../../../utils/currency';
 import { formatDate } from '../../../utils/date';
 import {
   getAccountInvoiceCycle,
+  resolveCurrentInvoice,
   resolveUsedLimit,
 } from '../../../services/CreditCardCycleService';
 import {
@@ -80,7 +81,7 @@ export function AccountCreditScreen({ route, navigation }: any) {
             {t('accountCredit.currentInvoice')}
           </Text>
           <Text style={[typography.styles.headlineSmall, { color: colors.text, marginTop: 4 }]}>
-            {formatCurrency(account.invoiceAmount ?? 0)}
+            {formatCurrency(resolveCurrentInvoice(account) ?? 0)}
           </Text>
 
           <View style={[styles.row, { marginTop: spacing.md }]}>

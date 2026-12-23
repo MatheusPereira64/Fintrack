@@ -9,6 +9,7 @@ import { useSettingsStore } from '../../../store/settingsStore';
 import { AppHeader } from '../../../components/AppHeader';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
 import { Icon } from '../../../components/Icon';
+import { parseAmount, toAmountInput } from '../../../utils/currency';
 
 const LANGUAGES = [
   { code: 'pt-BR', flag: '🇧🇷' },
@@ -25,17 +26,17 @@ export function PreferencesScreen({ navigation }: any) {
 
   const [userName, setUserName]         = useState(settings.userName ?? '');
   const [monthlyIncome, setMonthlyIncome] = useState(
-    settings.monthlyIncome ? String(settings.monthlyIncome) : '',
+    toAmountInput(settings.monthlyIncome),
   );
   const [budgetLimit, setBudgetLimit]   = useState(
-    settings.budgetLimit ? String(settings.budgetLimit) : '',
+    toAmountInput(settings.budgetLimit),
   );
 
   const handleSave = async () => {
     await updateSettings({
       userName:      userName.trim() || undefined,
-      monthlyIncome: monthlyIncome ? parseFloat(monthlyIncome.replace(',', '.')) : undefined,
-      budgetLimit:   budgetLimit   ? parseFloat(budgetLimit.replace(',', '.'))   : undefined,
+      monthlyIncome: parseAmount(monthlyIncome) || undefined,
+      budgetLimit:   parseAmount(budgetLimit) || undefined,
     });
     Alert.alert(t('preferences.saved'), t('preferences.savedMessage'));
     navigation.goBack();

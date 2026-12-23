@@ -1,0 +1,52 @@
+/**
+ * Separa o que é lançamento do que só parece ser: compra recusada, oferta,
+ * Pix agendado, boleto a vencer, fatura fechada. Roda antes dos parsers.
+ */
+export type SkipReason = 'declined' | 'scheduled' | 'offer' | 'reminder' | 'invoice' | 'card_payment';
+
+const DECLINED = new RegExp([
+  'n[ãa]o (?:foi |p[ôo]de ser )?(?:aprovad|autorizad|realizad|efetuad|conclu[ií]d|processad)[ao]\\b(?! por voc)',
+  '\\b(?:recusad|negad|rejeitad)[ao]\\b',
+  'malsucedid|sem sucesso|\\bfalhou\\b|falha n[ao] (?:pagamento|compra|pix|transfer)',
+].join('|'), 'i');
+
+const SCHEDULED = /\bagendad[ao]s?\b|\bagendamento\b|\bagendou\b/i;
+/** Um agendamento que já saiu: "seu Pix agendado foi enviado". */
+const SCHEDULED_DONE = /\bagendad[ao] (?:j[áa] )?(?:foi )?(?:realizad|efetuad|enviad|debitad|conclu[ií]d|pag)[ao]\b/i;
+
+/** O dinheiro já se moveu. */
+const DONE = new RegExp([
+  '\\b(?:compra|pix|transfer[êe]ncia|ted|doc|pagamento|dep[óo]sito|saque|transa[çc][ãa]o|d[ée]bito|boleto|estorno|reembolso|cashback|sal[áa]rio)\\b'
+    + '.{0,60}(?<!pr[ée]-?\\s?)\\b(?:aprovad|realizad|efetuad|enviad|recebid|conclu[ií]d|confirmad|creditad|debitad|autorizad|pag)[ao]\\b',
+  '\\b(?:creditad|debitad)[ao]\\b',
+  'voc[êe] (?:recebeu|pagou|enviou|transferiu|sacou|comprou)\\b.{0,30}r\\$',
+  '\\brecebemos (?:o |seu |sua )',
+].join('|'), 'i');
+
+const OFFER = new RegExp([
+  'pr[ée]-?\\s?aprovad|at[ée] r\\$|\\bganhe\\b|\\baproveite\\b|\\bsimule\\b|\\bcontrate\\b|\\bconcorra\\b',
+  '\\bempr[ée]stimo\\b|\\bconsignado\\b|\\bofertas?\\b|\\bcupo(?:m|ns)\\b|\\bsorteio\\b|\\bconvide\\b|\\bindique\\b',
+  'limite (?:dispon[ií]vel|aprovado|aumentou|liberado)|aumento de limite',
+].join('|'), 'i');
+
+const NOT_PAID = /n[ãa]o (?:foi|est[áa]) pag[ao]\b|\bem atraso\b|\bem aberto\b/i;
+const REMINDER = /\bvence(?:m|r[áa]|u)?\b|\bvencendo\b|\bvencimento\b|\blembrete\b|n[ãa]o (?:se )?esque[çc]a/i;
+
+const INVOICE = /\bfatura\b/i;
+/** "Fatura" que não é o assunto: o aviso é de uma compra, estorno ou conta de consumo. */
+const NOT_CARD_INVOICE = /\bcompra\b|\bestorno\b|\breembolso\b|\bcashback\b|\banuidade\b|\biof\b|\bjuros\b|energia|\bluz\b|[áa]gua|\bg[áa]s\b|internet|telefon|celular/i;
+const INVOICE_PAID = /recebemos|recebid|realizad|efetuad|confirmad|conclu[ií]d|\bpag[ao]\b|\bpagou\b|debitad|quitad|aprovad/i;
+
+/** Motivo para não propor um lançamento, ou null se o aviso deve ser lido. */
+export function skipReason(text: string): SkipReason | null {
+  if (DECLINED.test(text)) return 'declined';
+  if (SCHEDULED.test(text) && !SCHEDULED_DONE.test(text)) return 'scheduled';
+  if (NOT_PAID.test(text)) return 'reminder';
+  if (INVOICE.test(text) && !NOT_CARD_INVOICE.test(text)) {
+    return INVOICE_PAID.test(text) ? 'card_payment' : 'invoice';
+  }
+  if (DONE.test(text)) return null;
+  if (OFFER.test(text)) return 'offer';
+  if (REMINDER.test(text)) return 'reminder';
+  return null;
+}

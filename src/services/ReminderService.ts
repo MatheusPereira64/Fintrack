@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { Account, UpcomingPayment } from '../models/types';
 import { DeviceService } from './DeviceService';
-import { nextOccurrence } from './CreditCardCycleService';
+import { nextOccurrence, resolveCurrentInvoice } from './CreditCardCycleService';
 import i18n from '../i18n/config';
 import { formatCurrency } from '../utils/currency';
 import { parseLocalISODate } from '../utils/date';
@@ -35,7 +35,7 @@ export function planCardReminders(accounts: Account[], now: Date = new Date()): 
 
     const before = new Date(due.getFullYear(), due.getMonth(), due.getDate() - DAYS_BEFORE, REMINDER_HOUR);
     const onDay  = new Date(due.getFullYear(), due.getMonth(), due.getDate(), REMINDER_HOUR);
-    const invoice = account.invoiceAmount ?? null;
+    const invoice = resolveCurrentInvoice(account, now);
 
     if (before > now) {
       plans.push({

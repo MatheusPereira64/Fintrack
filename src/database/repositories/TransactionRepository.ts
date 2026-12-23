@@ -5,7 +5,7 @@ import { descriptionKey } from '../../utils/descriptionKey';
 import { NEUTRAL_TYPES_SQL, isNeutralType } from '../../utils/transactionKind';
 
 const TX_COLS = `id, account_id, category_id, cost_center_id, date, amount, description,
-  type, is_recurring, installment_current, installment_total,
+  type, is_recurring, recurring_day, installment_current, installment_total,
   tags, bank_name, source_notification, transfer_peer_id, created_at`;
 
 export const MONTH_PAGE_SIZE = 500;
@@ -31,6 +31,7 @@ function rowToTransaction(r: any): Transaction {
     description:        r.description,
     type:               r.type,
     isRecurring:        r.is_recurring === 1,
+    recurringDay:       r.recurring_day ?? null,
     installmentCurrent: r.installment_current ?? null,
     installmentTotal:   r.installment_total ?? null,
     tags:               r.tags ? JSON.parse(r.tags) : [],
@@ -54,6 +55,20 @@ function collectRows(r: { rows: { length: number; item: (i: number) => any } }):
   for (let i = 0; i < r.rows.length; i++) rows.push(rowToTransaction(r.rows.item(i)));
   return rows;
 }
+
+/** Move o saldo da conta; no cartão, a fatura acompanha (compra soma, pagamento abate). */
+async function moveBalance(delta: number, accountId: number): Promise<void> {
+  const db = await getDatabase();
+  await db.executeSql(
+    `UPDATE accounts SET balance = balance + ?,
+       invoice_amount = CASE WHEN type = 'credit_card' THEN invoice_amount - ? ELSE invoice_amount END,
+       updated_at = datetime('now')
+     WHERE id = ?`,
+    [delta, delta, accountId],
+  );
+}
+
+const dayOf = (date: string) => Number(date.slice(8, 10));
 
 export const TransactionRepository = {
 
@@ -145,16 +160,30 @@ export const TransactionRepository = {
     return collectRows(r);
   },
 
-  /** Última ocorrência de cada transação recorrente (description + account). */
+  /** Ocorrência mais recente de cada transação recorrente (description + account). */
   async findRecurringTemplates(): Promise<Transaction[]> {
     const db = await getDatabase();
     const [r] = await db.executeSql(
-      `SELECT ${TX_COLS} FROM transactions
-       WHERE is_recurring = 1 AND id IN (
-         SELECT MAX(id) FROM transactions WHERE is_recurring = 1 GROUP BY description, account_id
+      `SELECT ${TX_COLS} FROM transactions t
+       WHERE is_recurring = 1 AND NOT EXISTS (
+         SELECT 1 FROM transactions o
+         WHERE o.is_recurring = 1 AND o.description = t.description AND o.account_id = t.account_id
+           AND (o.date > t.date OR (o.date = t.date AND o.id > t.id))
        )`,
     );
     return collectRows(r);
+  },
+
+  /** Já existe lançamento com essa descrição, na conta, no mês da data? */
+  async existsInMonth(description: string, accountId: number, date: string): Promise<boolean> {
+    const db = await getDatabase();
+    const { start, end } = monthRange(Number(date.slice(0, 4)), Number(date.slice(5, 7)));
+    const [r] = await db.executeSql(
+      `SELECT 1 FROM transactions
+       WHERE description = ? AND account_id = ? AND date >= ? AND date < ? LIMIT 1`,
+      [description, accountId, start, end],
+    );
+    return r.rows.length > 0;
   },
 
   async insert(data: InsertTransaction): Promise<Transaction> {
@@ -169,9 +198,9 @@ export const TransactionRepository = {
     const [r] = await db.executeSql(
       `INSERT INTO transactions
         (account_id, category_id, cost_center_id, date, amount, description,
-         type, is_recurring, installment_current, installment_total,
+         type, is_recurring, recurring_day, installment_current, installment_total,
          tags, bank_name, source_notification)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.accountId,
         data.categoryId ?? null,
@@ -181,6 +210,7 @@ export const TransactionRepository = {
         data.description,
         data.type,
         data.isRecurring ? 1 : 0,
+        data.isRecurring ? data.recurringDay ?? dayOf(data.date) : null,
         data.installmentCurrent ?? null,
         data.installmentTotal ?? null,
         tags,
@@ -189,10 +219,7 @@ export const TransactionRepository = {
       ],
     );
 
-    await db.executeSql(
-      `UPDATE accounts SET balance = balance + ?, updated_at = datetime('now') WHERE id = ?`,
-      [data.amount, data.accountId],
-    );
+    await moveBalance(data.amount, data.accountId);
 
     const inserted = await this.findById(r.insertId);
     if (!inserted) throw new Error('Failed to insert transaction');
@@ -206,17 +233,13 @@ export const TransactionRepository = {
 
     const newAmount = data.amount ?? current.amount;
     const newAccountId = data.accountId ?? current.accountId;
-    const adjustBalance = (delta: number, accountId: number) => db.executeSql(
-      `UPDATE accounts SET balance = balance + ?, updated_at = datetime('now') WHERE id = ?`,
-      [delta, accountId],
-    );
 
     if (newAccountId !== current.accountId) {
       // Trocou de conta: o valor antigo sai da conta antiga e o novo entra na nova.
-      await adjustBalance(-current.amount, current.accountId);
-      await adjustBalance(newAmount, newAccountId);
+      await moveBalance(-current.amount, current.accountId);
+      await moveBalance(newAmount, newAccountId);
     } else if (newAmount !== current.amount) {
-      await adjustBalance(newAmount - current.amount, current.accountId);
+      await moveBalance(newAmount - current.amount, current.accountId);
     }
 
     const fields: string[] = [];
@@ -234,9 +257,23 @@ export const TransactionRepository = {
     if (data.installmentCurrent  !== undefined) { fields.push('installment_current = ?'); values.push(data.installmentCurrent); }
     if (data.installmentTotal    !== undefined) { fields.push('installment_total = ?');   values.push(data.installmentTotal); }
 
+    const recurring = data.isRecurring ?? current.isRecurring;
+    if (recurring && (!current.isRecurring || (data.date !== undefined && data.date !== current.date))) {
+      fields.push('recurring_day = ?');
+      values.push(dayOf(data.date ?? current.date));
+    }
+
     if (fields.length === 0) return;
     values.push(id);
     await db.executeSql(`UPDATE transactions SET ${fields.join(', ')} WHERE id = ?`, values as any[]);
+
+    // Parar de repetir vale para a série: senão uma ocorrência antiga a recriaria.
+    if (current.isRecurring && data.isRecurring === false) {
+      await db.executeSql(
+        'UPDATE transactions SET is_recurring = 0 WHERE is_recurring = 1 AND description = ? AND account_id = ?',
+        [current.description, current.accountId],
+      );
+    }
 
     // Categoria escolhida à mão vira regra para as próximas transações iguais.
     if (data.categoryId != null && data.categoryId !== current.categoryId && !isNeutralType(current.type)) {
@@ -253,10 +290,7 @@ export const TransactionRepository = {
     for (const txId of ids) {
       const row = txId === id ? tx : await this.findById(txId);
       if (!row) continue;
-      await db.executeSql(
-        `UPDATE accounts SET balance = balance - ?, updated_at = datetime('now') WHERE id = ?`,
-        [row.amount, row.accountId],
-      );
+      await moveBalance(-row.amount, row.accountId);
       await db.executeSql('DELETE FROM transactions WHERE id = ?', [txId]);
     }
     return ids;

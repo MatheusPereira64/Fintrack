@@ -13,7 +13,7 @@ import { AppHeader } from '../../../components/AppHeader';
 import { IconButton } from '../../../components/AppButton';
 import { BottomSheet }  from '../../../components/BottomSheet';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
-import { formatCurrency, formatPercent } from '../../../utils/currency';
+import { formatCurrency, formatPercent, parseAmount } from '../../../utils/currency';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { envelopeSummary } from '../../../utils/envelopes';
 
@@ -146,7 +146,7 @@ export function BudgetScreen({ navigation }: any) {
   }, [currentMonth, loadBudgets, syncSpent]);
 
   const handleAdd = useCallback(async () => {
-    const amt = parseFloat(amount.replace(',', '.'));
+    const amt = parseAmount(amount);
     if (!amt || amt <= 0) {
       Alert.alert(t('common.warning'), t('budget.invalidAmount'));
       return;

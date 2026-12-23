@@ -38,6 +38,16 @@ export const UnrecognizedNotificationRepository = {
     return created;
   },
 
+  async existsFor(packageName: string, body: string, notificationTs: number): Promise<boolean> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT 1 FROM unrecognized_notifications
+       WHERE package_name = ? AND body = ? AND notification_ts = ? LIMIT 1`,
+      [packageName, body, notificationTs],
+    );
+    return r.rows.length > 0;
+  },
+
   async findById(id: number): Promise<UnrecognizedNotification | null> {
     const db = await getDatabase();
     const [r] = await db.executeSql(

@@ -54,7 +54,7 @@ const SCHEMA = {
 let mockDb: ReturnType<typeof createFakeDb>;
 const mockStorage: Record<string, string> = {};
 
-jest.mock('../src/database/db', () => ({ getDatabase: async () => mockDb }));
+jest.mock('../src/database/db', () => ({ getDatabase: async () => mockDb, UPGRADE_TO_10: [] }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {

@@ -3,6 +3,7 @@
  */
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import { processNotification, RawNotification } from '../modules/notifications/services/NotificationParser';
+import { getBankConfig }                        from '../modules/notifications/services/BankRegistry';
 import { NotificationRepository }               from '../database/repositories/NotificationRepository';
 import { BudgetRepository }                     from '../database/repositories/BudgetRepository';
 import { Logger }                               from './LoggerService';
@@ -30,6 +31,8 @@ class _NotificationManager {
   private processing    = false;
   private queue:         string[] = [];
   private observers     = new Set<Observer>();
+  /** Avisos já tratados nesta sessão: o mesmo pode vir pelo evento e pelo flush. */
+  private handled       = new Set<string>();
 
   start() {
     if (Platform.OS !== 'android' || !NotificationModule) return;
@@ -83,23 +86,39 @@ class _NotificationManager {
     while (this.queue.length > 0) {
       const rawJson = this.queue.shift()!;
       try {
-        const raw: RawNotification = JSON.parse(rawJson);
-        Logger.info('NotificationManager', 'Notificação recebida', {
-          pkg: raw.packageName, title: raw.title, text: raw.text?.slice(0, 120),
-        });
+        const raw: RawNotification & { id?: string } = JSON.parse(rawJson);
+        if (raw.id && this.handled.has(raw.id)) continue;
+        // Só o banco: o texto do aviso tem dados pessoais e não vai para o log.
+        Logger.info('NotificationManager', 'Notificação recebida', { pkg: raw.packageName });
 
         const result = await processNotification(raw);
 
-        if (result.ignored) {
-          Logger.warn('NotificationManager', 'Parser não reconheceu a notificação', {
-            pkg: raw.packageName, title: raw.title, text: raw.text,
-          });
+        // Gravada no banco (ou descartada de propósito): o Android pode esquecer.
+        // Com erro ela continua guardada e volta na próxima abertura do app.
+        if (raw.id && !result.error) {
+          this.handled.add(raw.id);
+          await NotificationModule?.ackNotification?.(raw.id);
+        }
+
+        if (result.duplicate) {
+          Logger.info('NotificationManager', 'Notificação repetida', { pkg: raw.packageName });
+        } else if (result.skipped) {
+          Logger.info('NotificationManager', 'Não é um lançamento', { pkg: raw.packageName, reason: result.skipped });
+          if (result.skipped === 'card_payment') {
+            await NotificationRepository.insert({
+              type:    'info',
+              title:   i18n.t('notificationManager.cardPaymentTitle'),
+              message: i18n.t('notificationManager.cardPaymentMessage', {
+                bank: getBankConfig(raw.packageName)?.name ?? raw.packageName,
+              }),
+            });
+          }
+        } else if (result.ignored) {
+          Logger.warn('NotificationManager', 'Parser não reconheceu a notificação', { pkg: raw.packageName });
           await useReviewStore.getState().refreshCounts();
         } else if (result.needsReview && result.review) {
           Logger.info('NotificationManager', 'Enfileirada para revisão', {
             id: result.review.id,
-            desc: result.transaction?.description,
-            amount: result.transaction?.amount,
           });
           await useReviewStore.getState().refreshCounts();
           await NotificationRepository.insert({

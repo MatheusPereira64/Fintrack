@@ -9,7 +9,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { AppHeader } from '../../../components/AppHeader';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
 import { useAccountStore } from '../../../store/accountStore';
-import { formatCurrency } from '../../../utils/currency';
+import { formatCurrency, parseAmount, parseRate } from '../../../utils/currency';
 import { simulateAccountPlan, PlanResult } from '../../../services/AccountPlanService';
 import { AccountNamedPlanService, AccountNamedPlan } from '../../../services/AccountNamedPlanService';
 import { BottomSheet }  from '../../../components/BottomSheet';
@@ -114,13 +114,11 @@ export function AccountPlanScreen({ route, navigation }: any) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account?.id]);
 
-  const parse = (v: string) => parseFloat(v.replace(/\./g, '').replace(',', '.')) || 0;
-
   const result: PlanResult = useMemo(() => simulateAccountPlan({
     startingBalance: baseBalance,
-    monthlyIncome: parse(income),
-    monthlyExpense: parse(expense),
-    monthlyYieldRate: parse(yieldRate),
+    monthlyIncome: parseAmount(income),
+    monthlyExpense: parseAmount(expense),
+    monthlyYieldRate: parseRate(yieldRate),
     months,
   }), [baseBalance, income, expense, yieldRate, months]);
 
@@ -134,18 +132,18 @@ export function AccountPlanScreen({ route, navigation }: any) {
       if (currentPlanId) {
         await AccountNamedPlanService.updatePlan(currentPlanId, {
           name: planName.trim(),
-          income: parse(income),
-          expense: parse(expense),
-          yieldRate: parse(yieldRate),
+          income: parseAmount(income),
+          expense: parseAmount(expense),
+          yieldRate: parseRate(yieldRate),
           months,
         });
       } else {
         const newPlan = await AccountNamedPlanService.savePlan({
           accountId: account.id,
           name: planName.trim(),
-          income: parse(income),
-          expense: parse(expense),
-          yieldRate: parse(yieldRate),
+          income: parseAmount(income),
+          expense: parseAmount(expense),
+          yieldRate: parseRate(yieldRate),
           months,
         });
         setCurrentPlanId(newPlan.id);
@@ -210,9 +208,9 @@ export function AccountPlanScreen({ route, navigation }: any) {
   useEffect(() => {
     if (!account || !hydrated) return;
     AsyncStorage.setItem(STORAGE_KEY(account.id), JSON.stringify({
-      income: parse(income),
-      expense: parse(expense),
-      yieldRate: parse(yieldRate),
+      income: parseAmount(income),
+      expense: parseAmount(expense),
+      yieldRate: parseRate(yieldRate),
       months,
     }));
     // `account` é lido via account.id já coberto acima.

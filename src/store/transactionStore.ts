@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useAccountStore } from './accountStore';
 import { CategoryRuleRepository } from '../database/repositories/CategoryRuleRepository';
 import { Transaction, InsertTransaction } from '../models/types';
 import {
@@ -167,7 +168,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
   deleteTransaction: async (id) => {
     const removed = await TransactionRepository.delete(id);
     set(state => ({ transactions: state.transactions.filter(t => !removed.includes(t.id)) }));
-    await get().refreshSummary();
+    await Promise.all([get().refreshSummary(), useAccountStore.getState().refreshTotalBalance()]);
   },
 
   setCurrentMonth: (year, month) => {

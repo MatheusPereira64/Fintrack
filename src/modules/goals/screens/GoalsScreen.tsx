@@ -252,9 +252,9 @@ export function GoalsScreen({ navigation }: any) {
   };
 
   const handleAdd = useCallback(async () => {
-    const targetAmt  = parseFloat(target.replace(',', '.'));
-    const currentAmt = parseFloat(current.replace(',', '.')) || 0;
-    const monthlyAmt = parseFloat(monthly.replace(',', '.')) || 0;
+    const targetAmt  = parseAmount(target);
+    const currentAmt = parseAmount(current);
+    const monthlyAmt = parseAmount(monthly);
 
     if (!title.trim() || !targetAmt) {
       Alert.alert(t('common.warning'), t('goals.validationError'));

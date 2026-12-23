@@ -52,10 +52,38 @@ public class NotificationModule extends ReactContextBaseJavaModule {
         // NativeEventEmitter
     }
 
+    /** Entrega ao JS (após addListener) tudo que ainda não foi confirmado. */
     @ReactMethod
     public void flushPendingNotifications(Promise promise) {
         try {
-            promise.resolve(FinTrackNotificationService.drainPendingAndMarkReady());
+            // Antes de ler: o que chegar daqui em diante segue também pelo evento.
+            FinTrackNotificationService.setJsReady(true);
+            WritableArray items = Arguments.createArray();
+            for (String item : NotificationStore.from(getReactApplicationContext()).pending()) {
+                items.pushString(item);
+            }
+            promise.resolve(items);
+        } catch (Exception e) {
+            promise.reject("ERROR", e.getMessage());
+        }
+    }
+
+    /** O JS já gravou (ou descartou) o aviso: pode sair do disco. */
+    @ReactMethod
+    public void ackNotification(String id, Promise promise) {
+        try {
+            NotificationStore.from(getReactApplicationContext()).remove(id);
+            promise.resolve(true);
+        } catch (Exception e) {
+            promise.reject("ERROR", e.getMessage());
+        }
+    }
+
+    @ReactMethod
+    public void clearPendingNotifications(Promise promise) {
+        try {
+            NotificationStore.from(getReactApplicationContext()).clear();
+            promise.resolve(true);
         } catch (Exception e) {
             promise.reject("ERROR", e.getMessage());
         }

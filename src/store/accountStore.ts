@@ -65,8 +65,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   refreshTotalBalance: async () => {
-    const { total, cardDebt } = computeNetWorth(await AccountRepository.findAll());
-    set({ totalBalance: total, cardDebt });
+    const accounts = await AccountRepository.findAll();
+    const { total, cardDebt } = computeNetWorth(accounts);
+    invalidateAccountCache();
+    set({ accounts, totalBalance: total, cardDebt });
   },
 
   reconcileBalance: async (id, targetInformedBalance) => {

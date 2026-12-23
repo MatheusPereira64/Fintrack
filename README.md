@@ -85,10 +85,9 @@ Tudo fica no SQLite do próprio celular; o app só acessa a internet para procur
 - Banco do Brasil
 - Santander
 - C6 Bank
-- Caixa Econômica
 - Mercado Pago
 - PicPay
-- Next, Neon, PagBank, Original e outros
+- Leitura genérica: Caixa, Caixa Tem, Next, Neon, PagBank, Sicoob, Sicredi, BTG Pactual, XP e Méliuz
 
 ## Estrutura do projeto
 

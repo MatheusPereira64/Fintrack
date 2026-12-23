@@ -14,7 +14,12 @@ import { Icon }            from '../../../components/Icon';
 import { BottomSheet }  from '../../../components/BottomSheet';
 import { useTabListPadding } from '../../../hooks/useScreenPadding';
 import { Account, AccountType } from '../../../models/types';
-import { formatCurrency, parseAmount } from '../../../utils/currency';
+import { formatCurrency, parseAmount, parseRate, toAmountInput } from '../../../utils/currency';
+import {
+  cardValuesFromForm,
+  resolveCurrentInvoice,
+  resolveUsedLimit,
+} from '../../../services/CreditCardCycleService';
 import {
   detectInstalledBanks, DetectedBank, getNewBanks, hydrateBankIcons,
 } from '../../../services/InstalledBanksService';
@@ -90,11 +95,11 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
     setForm({
       name:            account.name,
       type:            account.type,
-      balance:         String(account.balance).replace('.', ','),
-      informedBalance: String(account.informedBalance ?? account.balance).replace('.', ','),
-      limit:           account.limit != null ? String(account.limit).replace('.', ',') : '',
-      usedLimit:       account.usedLimit != null ? String(account.usedLimit).replace('.', ',') : '',
-      invoiceAmount:   account.invoiceAmount != null ? String(account.invoiceAmount).replace('.', ',') : '',
+      balance:         toAmountInput(account.balance),
+      informedBalance: toAmountInput(account.informedBalance ?? account.balance),
+      limit:           toAmountInput(account.limit),
+      usedLimit:       account.type === 'credit_card' ? toAmountInput(resolveUsedLimit(account)) : '',
+      invoiceAmount:   toAmountInput(resolveCurrentInvoice(account)),
       closingDay:      account.closingDay != null ? String(account.closingDay) : '',
       dueDay:          account.dueDay != null ? String(account.dueDay) : '',
       bankName:        account.bankName ?? '',
@@ -127,7 +132,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
       Alert.alert(t('common.warning'), t('accounts.nameRequired'));
       return;
     }
-    if (!form.informedBalance.trim() && !form.balance.trim()) {
+    if (form.type !== 'credit_card' && !form.informedBalance.trim() && !form.balance.trim()) {
       Alert.alert(t('common.warning'), t('accounts.balanceRequired'));
       return;
     }
@@ -135,12 +140,10 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
     const informedNum  = parseAmount(form.informedBalance || form.balance);
     const limitNum     = form.limit ? parseAmount(form.limit) : undefined;
     const isCredit     = form.type === 'credit_card';
-    const usedLimitNum = isCredit && form.usedLimit.trim()
-      ? parseAmount(form.usedLimit)
-      : (isCredit ? null : undefined);
-    const invoiceNum   = isCredit && form.invoiceAmount.trim()
-      ? parseAmount(form.invoiceAmount)
-      : (isCredit ? null : undefined);
+    const card = isCredit ? cardValuesFromForm({
+      debt:    Math.abs(parseAmount(form.usedLimit)),
+      invoice: form.invoiceAmount.trim() ? Math.abs(parseAmount(form.invoiceAmount)) : null,
+    }, accounts.find(a => a.id === editingId)) : undefined;
     const closingDayNum = isCredit && form.closingDay.trim()
       ? Math.min(31, Math.max(1, parseInt(form.closingDay, 10) || 0)) || null
       : (isCredit ? null : undefined);
@@ -149,7 +152,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
       : (isCredit ? null : undefined);
     const supportsYield = accountSupportsYield(form.type);
     const yieldNum = supportsYield && form.yieldRate.trim()
-      ? parseAmount(form.yieldRate)
+      ? parseRate(form.yieldRate)
       : undefined;
 
     setSaving(true);
@@ -161,22 +164,19 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
           bankName:         form.bankName.trim() || undefined,
           color:            form.color,
           limit:            limitNum,
-          usedLimit:        isCredit ? usedLimitNum : null,
-          invoiceAmount:    isCredit ? invoiceNum : null,
           closingDay:       isCredit ? closingDayNum : null,
           dueDay:           isCredit ? dueDayNum : null,
-          informedBalance:  informedNum,
           monthlyYieldRate: supportsYield ? (yieldNum ?? null) : null,
+          ...(card ?? { invoiceAmount: null, informedBalance: informedNum }),
         });
       } else {
         await addAccount({
           name:             form.name.trim(),
           type:             form.type,
-          balance:          balanceNum,
-          informedBalance:  informedNum,
+          balance:          card?.balance ?? balanceNum,
+          informedBalance:  card ? undefined : informedNum,
           limit:            limitNum,
-          usedLimit:        isCredit ? usedLimitNum : undefined,
-          invoiceAmount:    isCredit ? invoiceNum : undefined,
+          invoiceAmount:    card?.invoiceAmount,
           closingDay:       isCredit ? closingDayNum : undefined,
           dueDay:           isCredit ? dueDayNum : undefined,
           color:            form.color,
@@ -191,7 +191,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
     } finally {
       setSaving(false);
     }
-  }, [form, editingId, addAccount, updateAccount, t]);
+  }, [form, editingId, accounts, addAccount, updateAccount, t]);
 
   const handleReconcile = useCallback(async () => {
     if (!editingId) return;
@@ -210,7 +210,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
             setSaving(true);
             try {
               await reconcileBalance(editingId, target);
-              setForm(f => ({ ...f, balance: String(target).replace('.', ',') }));
+              setForm(f => ({ ...f, balance: toAmountInput(target) }));
               Alert.alert(t('accounts.reconcileSuccessTitle'), t('accounts.reconcileSuccess'));
             } catch {
               Alert.alert(t('common.error'), t('accounts.reconcileError'));
@@ -232,6 +232,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
 
   const editingAccount = editingId ? accounts.find(a => a.id === editingId) : undefined;
   const showReconcile  = editingAccount && hasBalanceDivergence({
+    type: form.type,
     balance: editingAccount.balance,
     informedBalance: parseAmount(form.informedBalance || form.balance),
   });
@@ -264,6 +265,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
         </View>
       ))}
 
+      {form.type !== 'credit_card' && (
       <View style={{ marginBottom: spacing.sm }}>
         <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
           {t('accounts.informedBalanceLabel')}
@@ -293,8 +295,9 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
           {t('accounts.informedBalanceHint')}
         </Text>
       </View>
+      )}
 
-      {editingId && (
+      {editingId && form.type !== 'credit_card' && (
         <View style={[styles.calculatedBox, {
           backgroundColor: colors.surfaceVariant,
           borderRadius: borderRadius.lg,
@@ -494,7 +497,7 @@ export function AccountsScreen({ navigation }: { navigation?: any }) {
           </Text>
           {(() => {
             const bal = parseAmount(form.informedBalance || form.balance);
-            const rate = parseAmount(form.yieldRate);
+            const rate = parseRate(form.yieldRate);
             const monthly = estimateMonthlyYield(bal, rate);
             if (monthly <= 0) return null;
             const in12 = projectCompoundYield(bal, rate, 12) - bal;

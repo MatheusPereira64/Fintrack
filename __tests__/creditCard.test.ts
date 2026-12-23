@@ -98,15 +98,13 @@ describe('occurrence helpers', () => {
 });
 
 describe('resolveUsedLimit', () => {
-  it('prioriza usedLimit manual', () => {
-    expect(resolveUsedLimit({ usedLimit: 800, informedBalance: -1200, balance: -1000 })).toBe(800);
+  it('é o que se deve pelas compras e pagamentos', () => {
+    expect(resolveUsedLimit({ balance: -450 })).toBe(450);
+    expect(resolveLimitUsageRatio({ limit: 1000, balance: -250 })).toBe(0.25);
   });
 
-  it('usa abs do saldo informado quando usedLimit ausente', () => {
-    expect(resolveUsedLimit({ usedLimit: null, informedBalance: -450, balance: -100 })).toBe(450);
-    expect(resolveLimitUsageRatio({
-      limit: 1000, usedLimit: 250, informedBalance: -900, balance: -900,
-    })).toBe(0.25);
+  it('cartão pago a mais não tem dívida', () => {
+    expect(resolveUsedLimit({ balance: 30 })).toBe(0);
   });
 });
 
@@ -132,5 +130,22 @@ describe('projectUpcomingInstallments', () => {
     expect(projected[0].installmentNumber).toBe(3);
     expect(projected[0].estimatedDate).toBe('2026-03-15');
     expect(projected[0].amount).toBe(100);
+  });
+
+  const parcela = (id: number, date: string, n: number): Transaction => ({
+    id, accountId: 10, date, amount: -100, description: 'TV', type: 'expense',
+    isRecurring: false, installmentCurrent: n, installmentTotal: 10, createdAt: date,
+  });
+
+  it('conta a partir da parcela lançada, não da primeira', () => {
+    const next = projectUpcomingInstallments([parcela(1, '2026-12-01', 3)], 2, new Date(2026, 11, 2));
+    expect(next.map(p => [p.installmentNumber, p.estimatedDate])).toEqual([[4, '2027-01-01'], [5, '2027-02-01']]);
+  });
+
+  it('dia 31 cai no fim do mês curto e parcela já relançada não duplica', () => {
+    const next = projectUpcomingInstallments(
+      [parcela(1, '2026-12-31', 3), parcela(2, '2027-01-31', 4)], 2, new Date(2027, 1, 1),
+    );
+    expect(next.map(p => [p.installmentNumber, p.estimatedDate])).toEqual([[5, '2027-02-28'], [6, '2027-03-31']]);
   });
 });

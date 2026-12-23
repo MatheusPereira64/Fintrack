@@ -26,7 +26,7 @@ import {
   formatMonthYear, subtractMonths, addMonths,
   formatDate, groupByDate,
 } from '../../../utils/date';
-import { formatCurrency } from '../../../utils/currency';
+import { formatCurrency, parseAmount } from '../../../utils/currency';
 import { onColor } from '../../../utils/contrast';
 import { isNeutral } from '../../../utils/transactionKind';
 
@@ -191,8 +191,8 @@ export function TransactionsScreen({ navigation }: any) {
     setAdvanced({
       categoryId: tempCat,
       bankName:   tempBank || undefined,
-      minAmount:  tempMin ? parseFloat(tempMin.replace(',', '.')) : undefined,
-      maxAmount:  tempMax ? parseFloat(tempMax.replace(',', '.')) : undefined,
+      minAmount:  tempMin ? parseAmount(tempMin) : undefined,
+      maxAmount:  tempMax ? parseAmount(tempMax) : undefined,
     });
     setShowFilters(false);
   };

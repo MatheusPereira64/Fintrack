@@ -12,7 +12,7 @@ export interface UpcomingInstallment {
   /** Número da parcela projetada (ex.: 4). */
   installmentNumber: number;
   installmentTotal: number;
-  /** Data estimada YYYY-MM-DD (mesmo dia do mês da compra + N meses). */
+  /** Data estimada YYYY-MM-DD (mesmo dia do mês da parcela lançada + N meses). */
   estimatedDate: string;
 }
 
@@ -29,14 +29,25 @@ function parseTxDate(dateStr: string): Date {
 }
 
 function addMonths(date: Date, months: number): Date {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  d.setMonth(d.getMonth() + months);
-  return d;
+  // Dia 31 num mês curto cai no último dia, em vez de pular para o mês seguinte.
+  const last = new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
+  return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), last));
+}
+
+/** A mesma compra lançada de novo em outro mês (3/10 em dezembro, 4/10 em janeiro). */
+function isLaterInstallment(later: Transaction, tx: Transaction): boolean {
+  if (later.accountId !== tx.accountId || later.installmentTotal !== tx.installmentTotal
+    || later.description !== tx.description || Math.abs(later.amount - tx.amount) >= 0.01) return false;
+  const steps = (later.installmentCurrent ?? 0) - (tx.installmentCurrent ?? 0);
+  if (steps <= 0) return false;
+  const a = parseTxDate(tx.date);
+  const b = parseTxDate(later.date);
+  return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() === steps;
 }
 
 /**
  * Para cada compra com parcelas restantes, gera as próximas parcelas
- * (current+1 … total), uma por mês a partir da data da compra.
+ * (current+1 … total), uma por mês a partir da parcela lançada.
  */
 export function projectUpcomingInstallments(
   transactions: Transaction[],
@@ -52,12 +63,13 @@ export function projectUpcomingInstallments(
     const current = tx.installmentCurrent;
     const total = tx.installmentTotal;
     if (current == null || total == null || total < 2 || current >= total) continue;
+    if (transactions.some(other => isLaterInstallment(other, tx))) continue;
 
-    const purchaseDate = parseTxDate(tx.date);
+    const installmentDate = parseTxDate(tx.date);
     const installmentAmount = Math.abs(tx.amount);
 
     for (let n = current + 1; n <= total; n++) {
-      const estimated = addMonths(purchaseDate, n - 1);
+      const estimated = addMonths(installmentDate, n - current);
       if (estimated < today) continue;
       if (estimated > horizonEnd) break;
       results.push({

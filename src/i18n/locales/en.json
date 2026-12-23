@@ -250,7 +250,7 @@
     "creditLimit": "Card limit",
     "usedLimit": "Used limit",
     "usedLimitPlaceholder": "Amount of limit used",
-    "usedLimitHint": "Enter manually. If empty, the app uses the balance (absolute value).",
+    "usedLimitHint": "Total you owe on the card. After that the app keeps it up to date: purchases raise it, invoice payments lower it.",
     "invoiceAmount": "Current invoice",
     "invoiceAmountPlaceholder": "Open/closed invoice amount",
     "closingDay": "Closing day",
@@ -427,7 +427,7 @@
     "dueDay": "Due",
     "dayOfMonth": "Day {{day}}",
     "usedLimit": "Used limit",
-    "manualOverrideHint": "Balance, invoice, and limits can be adjusted manually when editing the account.",
+    "manualOverrideHint": "Recorded purchases raise these values and payments lower them. If they don't match your bank, fix them by editing the account.",
     "upcomingInstallments": "Upcoming installments",
     "upcomingHint": "Projection based on installment purchases on file (next 12 months).",
     "noInstallments": "No upcoming installments found.",
@@ -611,7 +611,7 @@
     "resetMessage": "This action cannot be undone. All transactions, accounts, and settings will be permanently deleted.",
     "resetAction": "Reset",
     "resetDoneTitle": "Done",
-    "resetDoneMessage": "All data has been removed. Restart the app.",
+    "resetDoneMessage": "All data has been removed.",
     "resetError": "Failed to reset data.",
     "langHint": "The interface updates immediately when you change the language."
   },
@@ -743,7 +743,9 @@
     "budgetExceededMessage": "You exceeded the {{category}} budget: {{amount}}",
     "categoryFallback": "category",
     "reviewQueuedTitle": "Notification to review",
-    "reviewQueuedMessage": "{{bank}}: {{description}}"
+    "reviewQueuedMessage": "{{bank}}: {{description}}",
+    "cardPaymentTitle": "Card payment detected",
+    "cardPaymentMessage": "{{bank}}: record it as a transfer from your account to the card, so it isn't counted as spending again."
   },
   "reviewQueue": {
     "title": "Notification review",

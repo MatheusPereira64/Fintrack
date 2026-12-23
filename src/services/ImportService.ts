@@ -12,6 +12,7 @@ import RNFS from 'react-native-fs';
 import { InsertTransaction, TransactionType } from '../models/types';
 import { Logger } from './LoggerService';
 import i18n from '../i18n/config';
+import { parseAmount } from '../utils/currency';
 
 export interface ImportCandidate extends Partial<InsertTransaction> {
   description:  string;
@@ -235,8 +236,7 @@ function ofxDateToISO(dt: string): string {
 }
 
 function parseMoney(s: string): number {
-  const clean = s.replace(/[R$\s]/g, '').replace('.', '').replace(',', '.');
-  return parseFloat(clean);
+  return /\d/.test(s) ? parseAmount(s) : NaN;
 }
 
 function parseDate(s: string): string | null {

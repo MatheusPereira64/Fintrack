@@ -115,32 +115,67 @@ export function classifyInvoiceCycle(
   };
 }
 
+type InvoiceFields = Pick<Account, 'closingDay' | 'dueDay' | 'invoiceAmount' | 'openCycleCharges'>;
+
+/** Parte da fatura já fechada: compras feitas depois do fechamento não vencem agora. */
+function closedInvoice(account: InvoiceFields): number {
+  return roundCents(Math.max(0, (account.invoiceAmount ?? 0) - (account.openCycleCharges ?? 0)));
+}
+
 export function getAccountInvoiceCycle(
-  account: Pick<Account, 'closingDay' | 'dueDay' | 'invoiceAmount'>,
+  account: InvoiceFields,
   today: Date = new Date(),
 ): InvoiceCycleInfo {
-  return classifyInvoiceCycle(
-    account.closingDay,
-    account.dueDay,
-    account.invoiceAmount,
-    today,
-  );
+  return classifyInvoiceCycle(account.closingDay, account.dueDay, closedInvoice(account), today);
 }
 
-/** Limite usado: manual tem prioridade; senão abs(saldo informado ou calculado). */
-export function resolveUsedLimit(
-  account: Pick<Account, 'usedLimit' | 'informedBalance' | 'balance'>,
-): number {
-  if (account.usedLimit != null && Number.isFinite(account.usedLimit)) {
-    return Math.max(0, account.usedLimit);
-  }
-  const base = account.informedBalance ?? account.balance;
-  return Math.abs(base ?? 0);
+/** Quanto das compras novas fica fora da fatura mostrada (0 com o ciclo aberto). */
+export function chargesOutsideInvoice(account: InvoiceFields, today: Date = new Date()): number {
+  const { status } = getAccountInvoiceCycle(account, today);
+  return status === 'closed' || status === 'overdue' ? account.openCycleCharges ?? 0 : 0;
 }
 
-export function resolveLimitUsageRatio(
-  account: Pick<Account, 'limit' | 'usedLimit' | 'informedBalance' | 'balance'>,
-): number {
+/** Fatura a mostrar: a fechada até o vencimento; depois, a que está se formando. */
+export function resolveCurrentInvoice(account: InvoiceFields, today: Date = new Date()): number | null {
+  if (account.invoiceAmount == null) return null;
+  return roundCents(Math.max(0, account.invoiceAmount - chargesOutsideInvoice(account, today)));
+}
+
+/** Dívida do cartão: compras aumentam, pagamentos e estornos diminuem. */
+export function resolveUsedLimit(account: Pick<Account, 'balance'>): number {
+  return roundCents(Math.max(0, -account.balance));
+}
+
+export function resolveLimitUsageRatio(account: Pick<Account, 'limit' | 'balance'>): number {
   if (!account.limit || account.limit <= 0) return 0;
   return Math.min(resolveUsedLimit(account) / account.limit, 1);
+}
+
+/**
+ * O que gravar quando a pessoa informa dívida e fatura no formulário. Um campo
+ * sem mudança mantém o valor guardado (que pode ter compras fora da fatura mostrada).
+ */
+export function cardValuesFromForm(
+  typed: { debt: number; invoice: number | null },
+  current?: Account,
+  today: Date = new Date(),
+): { balance?: number; invoiceAmount?: number | null } {
+  const card = current?.type === 'credit_card' ? current : undefined;
+  const invoiceChanged = !card || typed.invoice !== resolveCurrentInvoice(card, today);
+  const debtChanged = !card || typed.debt !== resolveUsedLimit(card);
+  if (!invoiceChanged && !debtChanged) return {};
+
+  const invoice = !invoiceChanged ? card?.invoiceAmount ?? null
+    : typed.invoice === null ? null
+    : roundCents(typed.invoice + (card ? chargesOutsideInvoice(card, today) : 0));
+  // A fatura faz parte da dívida: não dá para dever menos que ela.
+  const debt = Math.max(typed.debt, invoice ?? 0);
+  return {
+    ...(!card || debt !== resolveUsedLimit(card) ? { balance: debt === 0 ? 0 : -debt } : {}),
+    ...(invoiceChanged ? { invoiceAmount: invoice } : {}),
+  };
+}
+
+function roundCents(value: number): number {
+  return Math.round(value * 100) / 100;
 }

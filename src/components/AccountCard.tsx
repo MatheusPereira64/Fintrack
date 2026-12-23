@@ -12,6 +12,7 @@ import {
 } from '../services/AccountPlanService';
 import {
   getAccountInvoiceCycle,
+  resolveCurrentInvoice,
   resolveLimitUsageRatio,
   resolveUsedLimit,
 } from '../services/CreditCardCycleService';
@@ -51,7 +52,7 @@ export const AccountCard = memo(function AccountCard({
   const showYield       = accountSupportsYield(account.type) && yieldRate > 0;
   const monthlyYield    = showYield ? estimateMonthlyYield(informed, yieldRate) : 0;
   const cycle           = isCredit ? getAccountInvoiceCycle(account) : null;
-  const invoiceAmount   = account.invoiceAmount;
+  const invoiceAmount   = isCredit ? resolveCurrentInvoice(account) : null;
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 60).duration(350)}>
@@ -112,14 +113,14 @@ export const AccountCard = memo(function AccountCard({
 
         <View style={{ marginTop: spacing.sm }}>
           <Text style={[typography.styles.caption, { color: 'rgba(255,255,255,0.75)' }]}>
-            {t('accountCard.calculatedBalance')}
+            {t(isCredit ? 'accountCard.limitUsed' : 'accountCard.calculatedBalance')}
           </Text>
           <Text style={[typography.styles.titleLarge, { color: '#FFF' }]}>
-            {formatCurrency(calculated)}
+            {formatCurrency(isCredit ? usedLimit : calculated)}
           </Text>
         </View>
 
-        <View style={[styles.informedRow, { marginTop: spacing.xs }]}>
+        {!isCredit && <View style={[styles.informedRow, { marginTop: spacing.xs }]}>
           <Text style={[typography.styles.caption, { color: 'rgba(255,255,255,0.75)' }]}>
             {t('accountCard.informedBalance')}
           </Text>
@@ -129,7 +130,7 @@ export const AccountCard = memo(function AccountCard({
           }]}>
             {formatCurrency(informed)}
           </Text>
-        </View>
+        </View>}
 
         {isCredit && invoiceAmount != null && (
           <View style={[styles.informedRow, { marginTop: spacing.xs }]}>

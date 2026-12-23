@@ -46,6 +46,7 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
   if (current < 7) { await migration007(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (7)'); }
   if (current < 8) { await migration008(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (8)'); }
   if (current < 9) { await migration009(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (9)'); }
+  if (current < 10) { await migration010(db); await db.executeSql('INSERT INTO _migrations (version) VALUES (10)'); }
 }
 
 // ─── Migration 001 — Schema inicial ───────────────────────────────────────────
@@ -383,4 +384,41 @@ async function migration009(db: SQLiteDatabase): Promise<void> {
       // Coluna já existe (restauração de backup de uma versão mais nova).
     }
   }
+}
+
+// ─── Migration 010 — Dívida do cartão pelo saldo e dia da recorrência ─────────
+
+/**
+ * Converte dados gravados por versões anteriores à 10. Também roda depois de
+ * restaurar um backup antigo. Repetir não muda o resultado.
+ */
+export const UPGRADE_TO_10 = [
+  // O saldo do cartão passa a ser a dívida (negativa), partindo do valor que o app já mostrava.
+  `UPDATE accounts SET balance = -MAX(
+     COALESCE(MAX(used_limit, 0), ABS(COALESCE(informed_balance, balance))),
+     COALESCE(invoice_amount, 0)
+   ) WHERE type = 'credit_card'`,
+  `UPDATE accounts SET informed_balance = balance, used_limit = NULL,
+     invoice_amount = CASE WHEN invoice_amount IS NULL AND balance = 0 THEN 0 ELSE invoice_amount END
+   WHERE type = 'credit_card'`,
+  // A fatura digitada não incluía as compras já lançadas; só as próximas contam nela.
+  `UPDATE accounts SET invoice_since = datetime('now') WHERE type = 'credit_card'`,
+  // O dia foi adiantado mês a mês; a primeira ocorrência guarda o original.
+  `UPDATE transactions SET recurring_day = (
+     SELECT CAST(substr(o.date, 9, 2) AS INTEGER) FROM transactions o
+     WHERE o.is_recurring = 1 AND o.description = transactions.description
+       AND o.account_id = transactions.account_id
+     ORDER BY o.date, o.id LIMIT 1
+   ) WHERE is_recurring = 1 AND recurring_day IS NULL`,
+];
+
+async function migration010(db: SQLiteDatabase): Promise<void> {
+  for (const column of ['transactions ADD COLUMN recurring_day INTEGER', 'accounts ADD COLUMN invoice_since TEXT']) {
+    try {
+      await db.executeSql(`ALTER TABLE ${column}`);
+    } catch {
+      // Coluna já existe.
+    }
+  }
+  for (const sql of UPGRADE_TO_10) await db.executeSql(sql);
 }

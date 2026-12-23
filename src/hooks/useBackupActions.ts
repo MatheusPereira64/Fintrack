@@ -6,32 +6,12 @@ import { BackupService, BackupError } from '../services/BackupService';
 import { DeviceService } from '../services/DeviceService';
 import { pickImportFile } from '../services/ImportService';
 import { Logger } from '../services/LoggerService';
-import { useSettingsStore } from '../store/settingsStore';
-import { useAccountStore } from '../store/accountStore';
-import { useCategoryStore } from '../store/categoryStore';
-import { useTransactionStore } from '../store/transactionStore';
-import { useBudgetStore } from '../store/budgetStore';
-import { useGoalStore } from '../store/goalStore';
-import { useReviewStore } from '../store/reviewStore';
+import { reloadStores } from '../services/reloadStores';
 
 /** Criar e restaurar o backup completo, com confirmações e recarga dos dados. */
 export function useBackupActions() {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-
-  const reloadAll = useCallback(async () => {
-    const now = new Date();
-    await useSettingsStore.getState().loadSettings();
-    await Promise.all([
-      useAccountStore.getState().loadAccounts(),
-      useCategoryStore.getState().loadCategories(),
-      useTransactionStore.getState().loadByMonth(now.getFullYear(), now.getMonth() + 1),
-      useBudgetStore.getState().loadBudgets(),
-      useGoalStore.getState().loadGoals(),
-      useReviewStore.getState().refreshCounts(),
-    ]);
-    useTransactionStore.getState().loadMonthlyTotals();
-  }, []);
 
   const createBackup = useCallback(async () => {
     setBusy(true);
@@ -78,7 +58,7 @@ export function useBackupActions() {
     setBusy(true);
     try {
       const summary = await BackupService.restore(backup);
-      await reloadAll();
+      await reloadStores();
       Logger.info('Backup', 'Backup restaurado', summary);
       Alert.alert(t('backup.restoredTitle'), t('backup.restoredMessage', { count: summary.rows }));
       return true;
@@ -90,7 +70,7 @@ export function useBackupActions() {
     } finally {
       setBusy(false);
     }
-  }, [reloadAll, t]);
+  }, [t]);
 
   return { busy, createBackup, restoreBackup };
 }

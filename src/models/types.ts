@@ -7,16 +7,20 @@ export interface Account {
   id: number;
   name: string;
   type: AccountType;
+  /** Saldo pelas transações. No cartão é a dívida com sinal negativo (-500 = deve 500). */
   balance: number;
   informedBalance?: number;
   /** Taxa de rendimento mensal em % a.m. (ex.: 0.5 = 0,5%). Usado em poupança/investimentos. */
   monthlyYieldRate?: number | null;
   /** Limite total do cartão (manual). */
   limit?: number;
-  /** Limite utilizado informado (manual; tem prioridade sobre abs(balance)). */
-  usedLimit?: number | null;
-  /** Valor da fatura atual (manual). */
+  /**
+   * Fatura em aberto: informada pela pessoa e movida pelas compras e pagamentos
+   * lançados no cartão. Negativa quando se pagou a mais; null se não acompanhada.
+   */
   invoiceAmount?: number | null;
+  /** Compras no cartão depois do último fechamento (entram só na próxima fatura). */
+  openCycleCharges?: number;
   /** Dia do mês de fechamento da fatura (1–31). */
   closingDay?: number | null;
   /** Dia do mês de vencimento da fatura (1–31). */
@@ -34,7 +38,6 @@ export interface InsertAccount {
   informedBalance?: number;
   monthlyYieldRate?: number | null;
   limit?: number;
-  usedLimit?: number | null;
   invoiceAmount?: number | null;
   closingDay?: number | null;
   dueDay?: number | null;
@@ -98,6 +101,8 @@ export interface Transaction {
   description: string;
   type: TransactionType;
   isRecurring: boolean;
+  /** Dia do mês em que a recorrência vence, mesmo que um mês curto a adiante. */
+  recurringDay?: number | null;
   /** Parcela atual (ex.: 3 de 12 → 3). */
   installmentCurrent?: number | null;
   /** Total de parcelas (ex.: 3 de 12 → 12). */
@@ -119,6 +124,7 @@ export interface InsertTransaction {
   description: string;
   type: TransactionType;
   isRecurring?: boolean;
+  recurringDay?: number | null;
   installmentCurrent?: number | null;
   installmentTotal?: number | null;
   tags?: string[];

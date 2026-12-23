@@ -9,8 +9,10 @@ import { parseInstallments } from '../../../utils/installmentParser';
 import { PendingReviewRepository } from '../../../database/repositories/PendingReviewRepository';
 import { UnrecognizedNotificationRepository } from '../../../database/repositories/UnrecognizedNotificationRepository';
 import { TaughtPatternRepository } from '../../../database/repositories/TaughtPatternRepository';
+import { skipReason, SkipReason } from './notificationFilter';
 import { tryTaughtPatterns } from './TaughtPatternMatcher';
 import {
+  CARD_PURCHASE_CATEGORY,
   persistParsedTransaction,
   PersistResult,
 } from './persistParsedTransaction';
@@ -33,21 +35,25 @@ export interface ParseResult {
   needsReview?: boolean;
   error?: string;
   ignored?: boolean;
+  /** Por que o aviso não virou lançamento (recusa, oferta, agendamento...). */
+  skipped?: SkipReason;
+  /** Aviso que já tinha sido lido antes. */
+  duplicate?: boolean;
 }
 
 async function enqueueUnrecognized(raw: RawNotification): Promise<ParseResult> {
-  try {
-    await UnrecognizedNotificationRepository.insert({
-      packageName:    raw.packageName,
-      title:          raw.title,
-      body:           raw.text,
-      subText:        raw.subText,
-      notificationTs: raw.timestamp,
-    });
-  } catch {
-    // inbox é best-effort; ignore falhas de persistência
-  }
+  await UnrecognizedNotificationRepository.insert({
+    packageName:    raw.packageName,
+    title:          raw.title,
+    body:           raw.text,
+    subText:        raw.subText,
+    notificationTs: raw.timestamp,
+  });
   return { success: false, ignored: true };
+}
+
+function fullTextOf(raw: RawNotification): string {
+  return [raw.title, raw.text, raw.subText].filter(Boolean).join(' ');
 }
 
 function enrichInstallments(parsed: ParsedTransaction, fullText: string): void {
@@ -68,7 +74,8 @@ export async function parseRawNotification(
   const bankConfig = getBankConfig(raw.packageName);
   if (!bankConfig) return null;
 
-  const fullText = [raw.title, raw.text, raw.subText].filter(Boolean).join(' ');
+  const fullText = fullTextOf(raw);
+  if (skipReason(fullText)) return null;
 
   let parsed =
     bankConfig.parser.parse(raw.title, fullText, raw.packageName)
@@ -99,12 +106,21 @@ export async function processNotification(raw: RawNotification): Promise<ParseRe
     return { success: false, ignored: true };
   }
 
-  const parsed = await parseRawNotification(raw);
-  if (!parsed) {
-    return enqueueUnrecognized(raw);
-  }
-
   try {
+    // O Android entrega de novo o que não foi confirmado; o mesmo aviso não entra duas vezes.
+    if (
+      await PendingReviewRepository.existsFor(raw.packageName, raw.text, raw.timestamp)
+      || await UnrecognizedNotificationRepository.existsFor(raw.packageName, raw.text, raw.timestamp)
+    ) {
+      return { success: false, ignored: true, duplicate: true };
+    }
+
+    const skipped = skipReason(fullTextOf(raw));
+    if (skipped) return { success: false, ignored: true, skipped };
+
+    const parsed = await parseRawNotification(raw);
+    if (!parsed) return await enqueueUnrecognized(raw);
+
     const review = await PendingReviewRepository.insert({
       packageName:         raw.packageName,
       title:               raw.title,
@@ -193,6 +209,7 @@ export async function acceptPendingReview(
       title:       review.title,
       text:        review.body,
       timestamp:   review.notificationTs,
+      onCard:      review.proposedCategory === CARD_PURCHASE_CATEGORY,
     });
 
     await PendingReviewRepository.setStatus(reviewId, 'accepted');

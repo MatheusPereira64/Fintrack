@@ -54,10 +54,10 @@ test('patrimônio líquido desconta a dívida dos cartões', () => {
   const nw = computeNetWorth([
     { type: 'savings', balance: 6064.57 },
     { type: 'checking', balance: 100 },
-    // fatura informada maior que o limite usado calculado
-    { type: 'credit_card', balance: 0, informedBalance: 0, usedLimit: null, invoiceAmount: 1600 },
-    // limite usado informado
-    { type: 'credit_card', balance: -50, usedLimit: 300, invoiceAmount: null },
+    { type: 'credit_card', balance: -1600, invoiceAmount: 1200 },
+    { type: 'credit_card', balance: -300, invoiceAmount: null },
+    // pagou a mais: não é dívida
+    { type: 'credit_card', balance: 20, invoiceAmount: 0 },
   ] as any);
   expect(nw.assets).toBeCloseTo(6164.57);
   expect(nw.cardDebt).toBe(1900);

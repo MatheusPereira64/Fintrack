@@ -24,7 +24,7 @@ import { TransactionRepository } from '../src/database/repositories/TransactionR
 
 const balanceMoves = () => calls
   .filter(c => c.sql.startsWith('UPDATE accounts SET balance'))
-  .map(c => c.params);
+  .map(c => [c.params[0], c.params[2]]);
 
 beforeEach(() => { calls.length = 0; });
 

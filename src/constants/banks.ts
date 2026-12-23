@@ -59,7 +59,7 @@ export const BANKS: BankInfo[] = [
   {
     id: 'caixa',
     name: 'Caixa Econômica',
-    packageNames: ['br.gov.caixa.internet.smartphones', 'br.gov.caixa.internet', 'br.com.gabba.Caixa'],
+    packageNames: ['br.com.gabba.Caixa', 'br.gov.caixa.internet.smartphones', 'br.gov.caixa.internet'],
     primaryColor: '#006FB4',
     logoEmoji: '🔷',
   },
@@ -85,13 +85,6 @@ export const BANKS: BankInfo[] = [
     logoEmoji: '🟢',
   },
   {
-    id: 'original',
-    name: 'Banco Original',
-    packageNames: ['br.com.original.bank'],
-    primaryColor: '#00A13A',
-    logoEmoji: '🟩',
-  },
-  {
     id: 'pagbank',
     name: 'PagBank',
     packageNames: ['br.com.uol.ps.myaccount'],
@@ -101,16 +94,9 @@ export const BANKS: BankInfo[] = [
   {
     id: 'neon',
     name: 'Neon',
-    packageNames: ['br.com.neon.app'],
+    packageNames: ['br.com.neon'],
     primaryColor: '#00CFBD',
     logoEmoji: '🩵',
-  },
-  {
-    id: 'will',
-    name: 'Will Bank',
-    packageNames: ['com.willbank'],
-    primaryColor: '#F9DD16',
-    logoEmoji: '💛',
   },
 ];
 

@@ -56,6 +56,16 @@ export const PendingReviewRepository = {
     return created;
   },
 
+  async existsFor(packageName: string, body: string, notificationTs: number): Promise<boolean> {
+    const db = await getDatabase();
+    const [r] = await db.executeSql(
+      `SELECT 1 FROM pending_reviews
+       WHERE package_name = ? AND body = ? AND notification_ts = ? LIMIT 1`,
+      [packageName, body, notificationTs],
+    );
+    return r.rows.length > 0;
+  },
+
   async findById(id: number): Promise<PendingReview | null> {
     const db = await getDatabase();
     const [r] = await db.executeSql(

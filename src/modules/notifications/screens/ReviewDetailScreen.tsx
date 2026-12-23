@@ -18,6 +18,7 @@ import { useAccountStore } from '../../../store/accountStore';
 import { useCategoryStore } from '../../../store/categoryStore';
 import { useReviewStore } from '../../../store/reviewStore';
 import { invalidateAccountCache } from '../../../services/accountCache';
+import { parseAmount, toAmountInput } from '../../../utils/currency';
 
 const TYPES: Array<{ key: TransactionType; labelKey: string }> = [
   { key: 'expense', labelKey: 'addTransaction.expense' },
@@ -60,7 +61,7 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
       }
       setReview(row);
       setType(row.proposedType);
-      setAmount(Math.abs(row.proposedAmount).toFixed(2).replace('.', ','));
+      setAmount(toAmountInput(Math.abs(row.proposedAmount)));
       setDescription(row.proposedDescription);
       setCategory(row.proposedCategory);
       setBankName(row.proposedBankName);
@@ -71,10 +72,7 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
 
   useEffect(() => { void load(); }, [load]);
 
-  const parsedAmount = useMemo(() => {
-    const cleaned = amount.replace(/[^\d,]/g, '').replace(',', '.');
-    return parseFloat(cleaned) || 0;
-  }, [amount]);
+  const parsedAmount = useMemo(() => Math.abs(parseAmount(amount)), [amount]);
 
   const categoryOptions = useMemo(() => {
     const names = categories.map(c => c.name);

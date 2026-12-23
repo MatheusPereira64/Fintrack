@@ -5,7 +5,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import RNFS from 'react-native-fs';
-import { getDatabase } from '../database/db';
+import { getDatabase, UPGRADE_TO_10 } from '../database/db';
 import { toLocalISODate } from '../utils/date';
 import appPackage from '../../package.json';
 
@@ -14,7 +14,7 @@ export const BACKUP_FORMAT = 1;
 
 /** Tabelas internas ou que não fazem sentido levar para outro aparelho. */
 const SKIPPED_TABLES = new Set(['_migrations', 'logs', 'sqlite_sequence', 'android_metadata']);
-const SETTINGS_KEY = '@fintrack:settings';
+export const SETTINGS_KEY = '@fintrack:settings';
 /** Preferências que dependem do aparelho e não vêm do backup. */
 const DEVICE_SETTINGS = ['notificationPermissionGranted', 'onboardingCompleted'];
 
@@ -49,7 +49,7 @@ function rowsOf(result: { rows: { length: number; item(i: number): Row } }): Row
   return out;
 }
 
-async function userTables(db: Db): Promise<string[]> {
+export async function listUserTables(db: Db): Promise<string[]> {
   const [res] = await db.executeSql(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
   );
@@ -70,7 +70,7 @@ export const BackupService = {
   async build(): Promise<BackupFile> {
     const db = await getDatabase();
     const tables: Record<string, Row[]> = {};
-    for (const table of await userTables(db)) {
+    for (const table of await listUserTables(db)) {
       const [res] = await db.executeSql(`SELECT * FROM "${table}"`);
       tables[table] = rowsOf(res);
     }
@@ -120,7 +120,7 @@ export const BackupService = {
       throw new BackupError('newer', 'Backup feito por uma versão mais nova do FinTrack');
     }
 
-    const current = await userTables(db);
+    const current = await listUserTables(db);
     const plan: Array<{ table: string; columns: string[]; rows: Row[] }> = [];
     for (const table of current) {
       const rows = backup.tables[table];
@@ -145,6 +145,7 @@ export const BackupService = {
             );
           }
         }
+        if (backup.schemaVersion < 10) for (const sql of UPGRADE_TO_10) tx.executeSql(sql);
       });
     } finally {
       await db.executeSql('PRAGMA foreign_keys = ON');

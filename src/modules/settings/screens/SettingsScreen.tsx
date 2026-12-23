@@ -12,7 +12,6 @@ import { useTransactionStore } from '../../../store/transactionStore';
 import { useAccountStore }   from '../../../store/accountStore';
 import { ExportService }     from '../../../services/ExportService';
 import { Logger }            from '../../../services/LoggerService';
-import { getDatabase }       from '../../../database/db';
 import { TransactionRepository } from '../../../database/repositories/TransactionRepository';
 import { Icon, AppIconName } from '../../../components/Icon';
 import { AppHeader } from '../../../components/AppHeader';
@@ -24,6 +23,7 @@ import appPackage from '../../../../package.json';
 import { useBackupActions } from '../../../hooks/useBackupActions';
 import { DeviceService } from '../../../services/DeviceService';
 import { ReminderService } from '../../../services/ReminderService';
+import { ResetService } from '../../../services/ResetService';
 
 import { Share, NativeModules, Linking, ActivityIndicator } from 'react-native';
 
@@ -211,20 +211,11 @@ export function SettingsScreen({ navigation }: any) {
           style: 'destructive',
           onPress: async () => {
             try {
-              const db = await getDatabase();
-              await db.executeSql('DELETE FROM transactions');
-              await db.executeSql('DELETE FROM accounts');
-              await db.executeSql('DELETE FROM goals');
-              await db.executeSql('DELETE FROM budgets');
-              await db.executeSql('DELETE FROM notifications');
-              await db.executeSql('DELETE FROM logs');
-              await db.executeSql(`UPDATE user_settings SET
-                onboarding_completed = 0, notification_permission = 0,
-                monthly_income = NULL, budget_limit = NULL, user_name = NULL
-                WHERE id = 1`);
+              await ResetService.resetAll();
               Logger.warn('Settings', 'Reset completo executado pelo usuário');
               Alert.alert(t('settings.resetDoneTitle'), t('settings.resetDoneMessage'));
-            } catch {
+            } catch (e) {
+              Logger.error('Settings', 'Falha ao apagar os dados', e);
               Alert.alert(t('common.error'), t('settings.resetError'));
             }
           },
