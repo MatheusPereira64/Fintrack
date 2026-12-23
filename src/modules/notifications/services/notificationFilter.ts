@@ -1,8 +1,10 @@
+import { parseNotificationAmount } from '../../../utils/notificationAmount';
+
 /**
  * Separa o que é lançamento do que só parece ser: compra recusada, oferta,
  * Pix agendado, boleto a vencer, fatura fechada. Roda antes dos parsers.
  */
-export type SkipReason = 'declined' | 'scheduled' | 'offer' | 'reminder' | 'invoice' | 'card_payment';
+export type SkipReason = 'declined' | 'scheduled' | 'offer' | 'reminder' | 'invoice' | 'card_payment' | 'ad';
 
 const DECLINED = new RegExp([
   'n[ãa]o (?:foi |p[ôo]de ser )?(?:aprovad|autorizad|realizad|efetuad|conclu[ií]d|processad)[ao]\\b(?! por voc)',
@@ -55,4 +57,27 @@ export function skipReason(text: string): SkipReason | null {
   if (OFFER.test(text)) return 'offer';
   if (REMINDER.test(text)) return 'reminder';
   return null;
+}
+
+/** O Android trocou o texto por este quando achou que havia um código de verificação. */
+const HIDDEN = /conte[úu]do.{0,30}(?:sens[ií]vel|ocult)|sensitive notification/i;
+
+/** Dinheiro que se moveu, mesmo que o aviso não diga quanto. */
+const MOVED = new RegExp([
+  '\\bpix (?:recebid|enviad|de|para voc)|\\bchegou (?:um |seu )?(?:novo )?pix\\b',
+  'voc[êe] (?:recebeu|enviou|fez)\\b.{0,30}\\b(?:pix|transfer[êe]ncia|dep[óo]sito|pagamento|sal[áa]rio)\\b',
+].join('|'), 'i');
+
+const AD = new RegExp([
+  'a partir de r\\$|\\binvista\\b|\\binvestir\\b|\\bgr[áa]tis\\b|n[ãa]o perca\\b|\\bgift card\\b|\\bgaranta\\b|\\bconhe[çc]a\\b',
+  '\\beconomize\\b|\\bcashback (?:no|na|em|de at[ée])\\b|\\bpr[êe]mios?\\b|\\bde desconto\\b',
+].join('|'), 'i');
+
+/**
+ * Propaganda ou recado do banco que nenhum parser leu. Só vale depois dos parsers,
+ * para nunca descartar um lançamento. Na dúvida devolve false e o aviso vai para a lista.
+ */
+export function isAd(text: string): boolean {
+  if (HIDDEN.test(text) || DONE.test(text) || MOVED.test(text)) return false;
+  return parseNotificationAmount(text) === null || AD.test(text);
 }

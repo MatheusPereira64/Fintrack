@@ -1,5 +1,5 @@
 /** Textos escritos para o teste, no estilo dos bancos; não são avisos reais. */
-import { skipReason } from '../src/modules/notifications/services/notificationFilter';
+import { isAd, skipReason } from '../src/modules/notifications/services/notificationFilter';
 
 test.each([
   ['Compra não aprovada R$ 99,00 em LOJA X', 'declined'],
@@ -39,4 +39,27 @@ test.each([
   'Pix de R$ 1.000,00',
 ])('deixa passar: %s', text => {
   expect(skipReason(text)).toBeNull();
+});
+
+test.each([
+  'Hora de guardar! Seu dinheiro rende mais no cofrinho',
+  'Seu cashback subiu para 9%! Toque e garanta seu vale',
+  'Previdência com aportes a partir de R$ 150. Veja como',
+  'Conheça o CDB com 101% do CDI e aplique R$ 100',
+  'Dólar em conta: faça seu primeiro movimento',
+])('é propaganda: %s', text => {
+  expect(isAd(text)).toBe(true);
+});
+
+test.each([
+  'Movimentação de R$ 45,00 na sua conta',
+  'Cobrança de R$ 30,00 em seu nome',
+  'Chegou um Pix para você! Toque para ver',
+  'Você recebeu uma transferência. Veja no app',
+  'Compra aprovada no seu cartão',
+  'Conteúdo de notificação sensível oculto',
+  'Sensitive notification content hidden',
+  'Compra aprovada de R$ 45,90 em GRATIS MODAS',
+])('na dúvida fica na lista: %s', text => {
+  expect(isAd(text)).toBe(false);
 });

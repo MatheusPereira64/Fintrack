@@ -9,7 +9,7 @@ import { parseInstallments } from '../../../utils/installmentParser';
 import { PendingReviewRepository } from '../../../database/repositories/PendingReviewRepository';
 import { UnrecognizedNotificationRepository } from '../../../database/repositories/UnrecognizedNotificationRepository';
 import { TaughtPatternRepository } from '../../../database/repositories/TaughtPatternRepository';
-import { skipReason, SkipReason } from './notificationFilter';
+import { isAd, skipReason, SkipReason } from './notificationFilter';
 import { tryTaughtPatterns } from './TaughtPatternMatcher';
 import {
   CARD_PURCHASE_CATEGORY,
@@ -119,7 +119,10 @@ export async function processNotification(raw: RawNotification): Promise<ParseRe
     if (skipped) return { success: false, ignored: true, skipped };
 
     const parsed = await parseRawNotification(raw);
-    if (!parsed) return await enqueueUnrecognized(raw);
+    if (!parsed) {
+      if (isAd(fullTextOf(raw))) return { success: false, ignored: true, skipped: 'ad' };
+      return await enqueueUnrecognized(raw);
+    }
 
     const review = await PendingReviewRepository.insert({
       packageName:         raw.packageName,
@@ -182,6 +185,22 @@ export async function refreshPendingReviews(): Promise<number> {
     updated++;
   }
   return updated;
+}
+
+/**
+ * Descarta dos não reconhecidos o que o filtro de hoje já não guardaria.
+ * Não apaga: marca como descartado, igual ao botão da tela. Devolve quantos saíram.
+ */
+export async function dismissOldAds(): Promise<number> {
+  let dismissed = 0;
+  for (const item of await UnrecognizedNotificationRepository.findOpen(1000)) {
+    const raw = { packageName: item.packageName, title: item.title, text: item.body, subText: item.subText, timestamp: item.notificationTs };
+    const text = fullTextOf(raw);
+    if (!skipReason(text) && (!isAd(text) || await parseRawNotification(raw))) continue;
+    await UnrecognizedNotificationRepository.setStatus(item.id, 'dismissed');
+    dismissed++;
+  }
+  return dismissed;
 }
 
 /** Aceita uma revisão pendente e grava a transação no SQLite. */

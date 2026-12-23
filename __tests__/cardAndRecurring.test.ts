@@ -255,6 +255,24 @@ test('avisos que já esperavam revisão são relidos com o parser novo', async (
   expect(await m.parser.refreshPendingReviews()).toBe(0);
 });
 
+test('propaganda não entra nos não reconhecidos e a antiga sai da lista', async () => {
+  const { UnrecognizedNotificationRepository: lista } = require('../src/database/repositories/UnrecognizedNotificationRepository') as typeof import('../src/database/repositories/UnrecognizedNotificationRepository');
+  const aviso = (body: string, notificationTs: number) => ({ packageName: 'br.com.intermedium', title: 'Inter', body, notificationTs });
+  const antigos = [];
+  for (const [i, body] of ['Guarde dinheiro e veja render', 'Previdência a partir de R$ 100', 'Sua fatura vence amanhã', 'Movimentação de R$ 45,00 na conta', 'Conteúdo de notificação sensível oculto'].entries()) {
+    antigos.push(await lista.insert(aviso(body, i + 1)));
+  }
+  expect(await m.parser.dismissOldAds()).toBe(3);
+  expect(await m.parser.dismissOldAds()).toBe(0);
+  const status = await Promise.all(antigos.map(async a => (await lista.findById(a.id))!.status));
+  expect(status).toEqual(['dismissed', 'dismissed', 'dismissed', 'open', 'open']);
+
+  const chega = (text: string, timestamp: number) => m.parser.processNotification({ packageName: 'br.com.intermedium', title: 'Inter', text, timestamp });
+  expect(await chega('Seu dólar vale mais. Compre hoje!', 10)).toMatchObject({ ignored: true, skipped: 'ad' });
+  expect((await chega('Movimentação de R$ 46,00 na conta', 11)).skipped).toBeUndefined();
+  expect(await lista.countOpen()).toBe(3);
+});
+
 test('o status do monitoramento segue a permissão do Android', async () => {
   const { NativeModules, Platform } = require('react-native');
   Platform.OS = 'android';

@@ -17,7 +17,7 @@ import { Logger }                 from './services/LoggerService';
 import { Logo }                   from './components/Logo';
 import { AppLock }                from './components/AppLock';
 import { NotificationManager }    from './services/NotificationManager';
-import { refreshPendingReviews }  from './modules/notifications/services/NotificationParser';
+import { dismissOldAds, refreshPendingReviews } from './modules/notifications/services/NotificationParser';
 import { RecurringService }       from './services/RecurringService';
 import { UpdateService }          from './services/UpdateService';
 import { ReminderService }        from './services/ReminderService';
@@ -92,6 +92,9 @@ export default function App() {
         Logger.info('App', 'Bootstrap concluído');
         NotificationManager.start();
         void refreshReviewCounts();
+        dismissOldAds()
+          .then(n => (n > 0 ? refreshReviewCounts() : undefined))
+          .catch(err => Logger.warn('App', 'Falha ao limpar propagandas antigas', err));
         refreshPendingReviews().catch(err => Logger.warn('App', 'Falha ao reler avisos pendentes', err));
         if (cancelled) return;
         setStatus('ready');
