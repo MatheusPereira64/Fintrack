@@ -32,6 +32,11 @@ const OFFER = new RegExp([
 const NOT_PAID = /n[ãa]o (?:foi|est[áa]) pag[ao]\b|\bem atraso\b|\bem aberto\b/i;
 const REMINDER = /\bvence(?:m|r[áa]|u)?\b|\bvencendo\b|\bvencimento\b|\blembrete\b|n[ãa]o (?:se )?esque[çc]a/i;
 
+/** Boleto que acabou de chegar: ainda não saiu dinheiro. */
+const NEW_BILL = /\b(?:tem|recebeu|chegou) (?:um )?(?:novo )?boleto\b/i;
+/** O próprio banco agradecendo: é a fatura do cartão que foi paga. */
+const BANK_GOT_PAID = /\brecebemos (?:o )?seu pagamento\b/i;
+
 const INVOICE = /\bfatura\b/i;
 /** "Fatura" que não é o assunto: o aviso é de uma compra, estorno ou conta de consumo. */
 const NOT_CARD_INVOICE = /\bcompra\b|\bestorno\b|\breembolso\b|\bcashback\b|\banuidade\b|\biof\b|\bjuros\b|energia|\bluz\b|[áa]gua|\bg[áa]s\b|internet|telefon|celular/i;
@@ -41,7 +46,8 @@ const INVOICE_PAID = /recebemos|recebid|realizad|efetuad|confirmad|conclu[ií]d|
 export function skipReason(text: string): SkipReason | null {
   if (DECLINED.test(text)) return 'declined';
   if (SCHEDULED.test(text) && !SCHEDULED_DONE.test(text)) return 'scheduled';
-  if (NOT_PAID.test(text)) return 'reminder';
+  if (NOT_PAID.test(text) || NEW_BILL.test(text)) return 'reminder';
+  if (BANK_GOT_PAID.test(text)) return 'card_payment';
   if (INVOICE.test(text) && !NOT_CARD_INVOICE.test(text)) {
     return INVOICE_PAID.test(text) ? 'card_payment' : 'invoice';
   }

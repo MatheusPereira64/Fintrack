@@ -13,7 +13,7 @@ function messageOf(title: string, body: string): string {
 const STORE_END = [
   '\\s+(?:para|com|no|pelo)\\s+(?:o\\s+)?(?:seu\\s+)?cart[ãa]o',
   '\\s+no\\s+(?:valor|dia|cr[ée]dito|d[ée]bito)\\b',
-  '\\s+(?:valor|foi|[àa]s)\\s',
+  '\\s+(?:o\\s+valor|valor|foi|[àa]s)\\s',
   '\\s+em\\s+\\d',
   '\\s*(?:\\sde\\s+)?r\\$',
   '\\s+[-–]\\s+(?:cart[ãa]o|final)',

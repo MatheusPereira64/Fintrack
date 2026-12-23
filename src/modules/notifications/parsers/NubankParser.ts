@@ -78,6 +78,15 @@ export const NubankParser: BankParser = {
       }
     }
 
+    if (full.includes('boleto') && includesAny(full, 'pago', 'pagamento') && amt) {
+      return {
+        type: 'expense', category: 'Boleto',
+        amount: -amt,
+        description: withName('Boleto pago', extractRecipient(title, body), ' - '),
+        bankName: 'Nubank', rawTitle: title, rawBody: body,
+      };
+    }
+
     // Antes da compra: "A compra em X foi estornada" devolve dinheiro.
     if (full.includes('estorn') && amt) {
       return {

@@ -1,6 +1,7 @@
 jest.mock('../src/i18n/config', () => ({ __esModule: true, default: { language: 'pt-BR', t: (k: string, o?: { count?: number }) => (o?.count ? `${k}:${o.count}` : k) } }));
 
 import { getBankConfig } from '../src/modules/notifications/services/BankRegistry';
+import { skipReason } from '../src/modules/notifications/services/notificationFilter';
 import { formatDate, parseDate } from '../src/utils/date';
 
 const NU = 'com.nu.production';
@@ -40,6 +41,14 @@ describe('nome da loja e da pessoa no aviso', () => {
       ['income', 'Pix', 250, 'Pix recebido']],
     [INTER, 'Pix enviado', 'Você enviou um Pix de R$ 30,00 para João Neto.',
       ['expense', 'Pix', -30, 'Pix enviado - João Neto']],
+    [NU, 'Boleto pago com sucesso', 'Seu pagamento de R$ 972,01 para F R T EMPRESA DE TESTE LTDA foi realizado com sucesso.',
+      ['expense', 'Boleto', -972.01, 'Boleto pago - F R T EMPRESA DE TESTE LTDA']],
+    [INTER, '', 'Olá Fulano, você acaba de comprar no débito no PADARIA RIO TESTE o valor de R$ 8,46.',
+      ['expense', 'Compra Débito', -8.46, 'PADARIA RIO TESTE']],
+    [INTER, '', 'Olá Fulano, você acaba de comprar no débito no MP *LOJATESTE o valor de R$ 21,00.',
+      ['expense', 'Compra Débito', -21, 'MP *LOJATESTE']],
+    [INTER, 'Débito automático', 'Débito de R$ 40,00 realizado na sua conta.',
+      ['expense', 'Compra Débito', -40, 'Débito em conta']],
     ['com.santander.app', 'Santander', 'Pix recebido de Maria Silva no valor de R$ 150,00',
       ['income', 'Pix', 150, 'Pix recebido · Maria Silva']],
     ['com.santander.app', 'Compra aprovada', 'Compra no crédito de R$ 220,50 em Magazine Luiza',
@@ -53,6 +62,16 @@ describe('nome da loja e da pessoa no aviso', () => {
   ])('%s: %s | %s', (pkg, title, body, expected) => {
     expect(read(pkg, title, body)).toEqual(expected);
   });
+});
+
+describe('avisos que não são lançamento', () => {
+  it.each([
+    ['Você tem um novo boleto EMPRESA TESTE - R$ 1.067,03', 'reminder'],
+    ['Você tem um novo boleto EMPRESA INSTITUICAO DE PAGAMENTO LTDA - R$ 29,90', 'reminder'],
+    ['Nubank Recebemos seu pagamento no valor de R$ 1.755,01. Obrigado!', 'card_payment'],
+    ['Boleto pago com sucesso Seu pagamento de R$ 10,00 para EMPRESA TESTE foi realizado com sucesso.', null],
+    ['Transferência recebida Recebemos sua transferência de R$ 973,00.', null],
+  ])('%s', (text, expected) => expect(skipReason(text)).toBe(expected));
 });
 
 describe('horário gravado pelo SQLite', () => {

@@ -72,7 +72,7 @@ export const InterParser: BankParser = {
       return {
         type: 'expense', category: 'Compra Débito',
         amount: -amt,
-        description: 'Débito em conta',
+        description: extractStore(title, body) ?? 'Débito em conta',
         bankName: 'Inter', rawTitle: title, rawBody: body,
       };
     }
