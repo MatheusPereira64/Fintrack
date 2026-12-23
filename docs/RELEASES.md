@@ -36,6 +36,8 @@ git push origin main v1.0.8
 
 4. O workflow **Release** gera o APK assinado e cria a GitHub Release. O `versionCode` que o
    app usa para comparar versões entra nas notas automaticamente.
+5. O APK é publicado sem esperar o iOS. Se o build de iOS terminar, o job **Anexar IPA** coloca
+   o arquivo e a seção de iOS na mesma release; se falhar, a release fica só com o Android.
 
 ## CI/CD
 

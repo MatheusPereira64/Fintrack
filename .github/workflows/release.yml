@@ -171,16 +171,16 @@ jobs:
 
   publish:
     name: Publicar Release
-    needs: [version, android, ios]
-    if: always() && needs.android.result == 'success'
+    # O iOS não entra aqui: a fila de macOS do GitHub atrasava o APK. Ele é anexado depois.
+    needs: [version, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
+          name: android-apk
           path: dist
-          merge-multiple: true
 
       - name: Listar artefatos
         run: ls -lh dist/
@@ -206,14 +206,6 @@ jobs:
 
           O app também verifica esta release automaticamente ao abrir
           (Configurações → Procurar atualizações).
-
-          ### iOS
-          Baixe **FinTrack-$VERSION.ipa** (pacote padrão do iOS).
-
-          A Apple não permite instalar um \`.ipa\` baixado da internet como no Android.
-          Use TestFlight, uma conta de desenvolvedor ou um sideload (AltStore / Sideloadly)
-          com certificado válido. Este IPA é o arquivo de distribuição; a instalação
-          em iPhone exige assinatura Apple.
 
           \`\`\`
           versionCode: $VERSION_CODE
@@ -256,10 +248,47 @@ jobs:
           body_path: release-notes.md
           files: |
             dist/FinTrack-${{ needs.version.outputs.version }}.apk
-            dist/FinTrack-${{ needs.version.outputs.version }}.ipa
             dist/latest.json
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  attach-ios:
+    name: Anexar IPA
+    needs: [version, publish, ios]
+    if: always() && needs.publish.result == 'success' && needs.ios.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      # Com continue-on-error, um build de iOS que falhou também chega aqui como "success".
+      - id: ipa
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ios-ipa
+          path: dist
+
+      - name: Anexar à release e completar as notas
+        if: steps.ipa.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release upload "$TAG" "dist/FinTrack-$VERSION.ipa" --clobber
+          gh release view "$TAG" --json body --jq .body > notes.md
+          if ! grep -q '^### iOS' notes.md; then
+            cat >> notes.md <<EOF
+
+          ### iOS
+          Baixe **FinTrack-$VERSION.ipa** (pacote padrão do iOS).
+
+          A Apple não permite instalar um \`.ipa\` baixado da internet como no Android.
+          Use TestFlight, uma conta de desenvolvedor ou um sideload (AltStore / Sideloadly)
+          com certificado válido. Este IPA é o arquivo de distribuição; a instalação
+          em iPhone exige assinatura Apple.
+          EOF
+            gh release edit "$TAG" --notes-file notes.md
+          fi
