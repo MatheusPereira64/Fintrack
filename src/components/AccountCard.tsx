@@ -27,7 +27,7 @@ interface AccountCardProps {
   index?:       number;
 }
 
-const TYPE_I18N_KEYS: Record<string, string> = {
+export const TYPE_I18N_KEYS: Record<string, string> = {
   checking:    'checking',
   savings:     'savings',
   credit_card: 'creditCard',

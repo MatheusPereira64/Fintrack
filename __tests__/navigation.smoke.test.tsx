@@ -77,13 +77,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
+jest.mock('react-i18next', () => {
+  // Mesma função sempre, como na biblioteca: telas usam `t` como dependência de efeitos.
+  const translation = {
     t: (key: string) => key,
     i18n: { language: 'pt-BR', changeLanguage: jest.fn(async () => undefined) },
-  }),
-  initReactI18next: { type: '3rdParty', init: jest.fn() },
-}));
+  };
+  return { useTranslation: () => translation, initReactI18next: { type: '3rdParty', init: jest.fn() } };
+});
 jest.mock('../src/i18n/config', () => ({
   __esModule: true,
   default: { t: (key: string) => key, language: 'pt-BR', changeLanguage: jest.fn(async () => undefined) },
@@ -111,7 +112,7 @@ jest.mock('../src/services/LoggerService', () => ({
 }));
 
 import React from 'react';
-import { Text, useWindowDimensions } from 'react-native';
+import { Alert, Text, useWindowDimensions } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { AppNavigator } from '../src/navigation/AppNavigator';
 import { useSettingsStore } from '../src/store/settingsStore';
@@ -186,6 +187,75 @@ describe.each(SIZES)('navegador em %s', (_name, width, height) => {
     expect(textOf(tree)).toContain('moreMenu.sectionPlanning');
 
     ReactTestRenderer.act(() => tree.unmount());
+  });
+
+  test('aviso escondido pelo Android explica e leva ao lançamento manual', async () => {
+    const { UnrecognizedNotificationRepository: lista } = require('../src/database/repositories/UnrecognizedNotificationRepository');
+    const base = { packageName: 'com.nu.production', notificationTs: 1, status: 'open', createdAt: '' };
+    const spy = jest.spyOn(lista, 'findOpen').mockResolvedValue([
+      { ...base, id: 1, title: 'Nubank', body: 'Conteúdo de notificação sensível oculto' },
+      { ...base, id: 2, title: 'Outro aviso', body: 'Movimentação de R$ 45,00' },
+    ]);
+    const tree = await mount();
+    const press = (label: string) => ReactTestRenderer.act(() => {
+      tree.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(x => x.props.children === label)).pop()!.props.onPress();
+    });
+    pressTab(tree, 'navigation.more');
+    await flush();
+    press('moreMenu.unrecognizedInbox');
+    await flush();
+    const texts = textOf(tree);
+    expect(texts).toEqual(expect.arrayContaining(['unrecognizedInbox.hiddenTitle', 'unrecognizedInbox.hiddenBody', 'Outro aviso', 'unrecognizedInbox.teach']));
+    expect(texts).not.toContain('Conteúdo de notificação sensível oculto');
+    press('unrecognizedInbox.addManually');
+    await flush();
+    expect(textOf(tree)).toContain('addTransaction.expense');
+    ReactTestRenderer.act(() => tree.unmount());
+    spy.mockRestore();
+  });
+
+  test('revisão mostra a conta, alerta crédito fora do cartão e pede confirmação', async () => {
+    const { PendingReviewRepository: fila } = require('../src/database/repositories/PendingReviewRepository');
+    const { useAccountStore } = require('../src/store/accountStore');
+    const parser = require('../src/modules/notifications/services/NotificationParser');
+    const review = {
+      id: 7, packageName: 'br.com.intermedium', title: 'Compra no crédito', body: 'Compra de R$ 50,00', notificationTs: 1, status: 'pending', createdAt: '',
+      proposedType: 'expense', proposedCategory: 'Compra Crédito', proposedAmount: -50, proposedDescription: 'Compra: LOJA', proposedBankName: 'Inter',
+    };
+    const spies = [
+      jest.spyOn(fila, 'findPending').mockResolvedValue([review]),
+      jest.spyOn(fila, 'findById').mockResolvedValue(review),
+      jest.spyOn(parser, 'acceptPendingReview').mockResolvedValue({ success: false, error: 'x' }),
+      jest.spyOn(Alert, 'alert').mockImplementation(() => undefined),
+    ];
+    const [, , accept, alert] = spies;
+    const poupanca = { id: 1, name: 'Banco Inter', bankName: 'Banco Inter', type: 'savings', balance: 100, color: '#000' };
+    const nubank = { id: 2, name: 'Nubank', bankName: 'Nubank', type: 'credit_card', balance: 0, color: '#000' };
+    const tree = await mount();
+    ReactTestRenderer.act(() => useAccountStore.setState({ accounts: [nubank, poupanca] }));
+    const press = (label: string) => ReactTestRenderer.act(() => {
+      tree.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(x => x.props.children === label)).pop()!.props.onPress();
+    });
+    pressTab(tree, 'navigation.more');
+    await flush();
+    press('moreMenu.reviewQueue');
+    await flush();
+    press('Compra: LOJA');
+    await flush();
+    expect(textOf(tree)).toContain('reviewQueue.creditOffCard');
+
+    press('reviewQueue.accept');
+    expect(accept).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenLastCalledWith('reviewQueue.offCardTitle', expect.anything(), expect.anything());
+
+    press('Nubank · accounts.types.creditCard');
+    expect(textOf(tree)).not.toContain('reviewQueue.creditOffCard');
+    press('reviewQueue.accept');
+    await flush();
+    expect(accept).toHaveBeenCalledWith(7, expect.objectContaining({ accountId: 2 }));
+
+    ReactTestRenderer.act(() => { tree.unmount(); useAccountStore.setState({ accounts: [] }); });
+    spies.forEach(s => s.mockRestore());
   });
 
   test('onboarding renderiza e avança', async () => {

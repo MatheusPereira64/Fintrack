@@ -214,6 +214,7 @@ export async function acceptPendingReview(
     bankName: string;
     installmentCurrent: number | null;
     installmentTotal: number | null;
+    accountId: number;
   }>,
 ): Promise<ParseResult> {
   const review = await PendingReviewRepository.findById(reviewId);
@@ -263,6 +264,7 @@ export async function acceptPendingReview(
       text:        review.body,
       timestamp:   review.notificationTs,
       onCard:      review.proposedCategory === CARD_PURCHASE_CATEGORY,
+      accountId:   overrides?.accountId,
     });
 
     await PendingReviewRepository.setStatus(reviewId, 'accepted');

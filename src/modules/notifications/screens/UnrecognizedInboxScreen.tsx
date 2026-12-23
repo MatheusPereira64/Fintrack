@@ -12,6 +12,7 @@ import { useReviewStore } from '../../../store/reviewStore';
 import { UnrecognizedNotification } from '../../../models/types';
 import { UnrecognizedNotificationRepository } from '../../../database/repositories/UnrecognizedNotificationRepository';
 import { getBankConfig } from '../services/BankRegistry';
+import { isHiddenByAndroid } from '../services/notificationFilter';
 import { formatDate } from '../../../utils/date';
 
 export function UnrecognizedInboxScreen({ navigation }: any) {
@@ -50,6 +51,7 @@ export function UnrecognizedInboxScreen({ navigation }: any) {
 
   const renderItem = ({ item }: { item: UnrecognizedNotification }) => {
     const bank = getBankConfig(item.packageName)?.name ?? item.packageName;
+    const hidden = isHiddenByAndroid(item.body);
     return (
       <View style={[{
         backgroundColor: colors.card,
@@ -59,10 +61,10 @@ export function UnrecognizedInboxScreen({ navigation }: any) {
         ...shadows.sm,
       }]}>
         <Text style={[typography.styles.titleSmall, { color: colors.text }]} numberOfLines={2}>
-          {item.title || t('unrecognizedInbox.noTitle')}
+          {hidden ? t('unrecognizedInbox.hiddenTitle') : item.title || t('unrecognizedInbox.noTitle')}
         </Text>
-        <Text style={[typography.styles.bodySmall, { color: colors.textSecondary, marginTop: 4 }]} numberOfLines={3}>
-          {item.body || t('unrecognizedInbox.noBody')}
+        <Text style={[typography.styles.bodySmall, { color: colors.textSecondary, marginTop: 4 }]} numberOfLines={hidden ? undefined : 3}>
+          {hidden ? t('unrecognizedInbox.hiddenBody', { bank }) : item.body || t('unrecognizedInbox.noBody')}
         </Text>
         <Text style={[typography.styles.caption, { color: colors.textTertiary, marginTop: 6 }]}>
           {bank} · {formatDate(item.notificationTs ? new Date(item.notificationTs) : item.createdAt, 'relative')}
@@ -70,7 +72,9 @@ export function UnrecognizedInboxScreen({ navigation }: any) {
 
         <View style={{ flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm }}>
           <TouchableOpacity
-            onPress={() => navigation.navigate('TeachPattern', { unrecognizedId: item.id })}
+            onPress={() => (hidden
+              ? navigation.navigate('Transactions', { screen: 'AddTransaction', initial: false })
+              : navigation.navigate('TeachPattern', { unrecognizedId: item.id }))}
             style={{
               flex: 1,
               backgroundColor: colors.primary,
@@ -80,7 +84,7 @@ export function UnrecognizedInboxScreen({ navigation }: any) {
             }}
           >
             <Text style={{ color: colors.onPrimary, fontWeight: '600', fontSize: 13 }}>
-              {t('unrecognizedInbox.teach')}
+              {t(hidden ? 'unrecognizedInbox.addManually' : 'unrecognizedInbox.teach')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity

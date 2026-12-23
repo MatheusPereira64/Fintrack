@@ -60,7 +60,11 @@ export function skipReason(text: string): SkipReason | null {
 }
 
 /** O Android trocou o texto por este quando achou que havia um código de verificação. */
-const HIDDEN = /conte[úu]do.{0,30}(?:sens[ií]vel|ocult)|sensitive notification/i;
+const HIDDEN = /conte[úu]do.{0,30}(?:sens[ií]vel|ocult)|contenido.{0,40}ocult|sensitive notification/i;
+
+export function isHiddenByAndroid(text: string): boolean {
+  return HIDDEN.test(text);
+}
 
 /** Dinheiro que se moveu, mesmo que o aviso não diga quanto. */
 const MOVED = new RegExp([
@@ -78,6 +82,6 @@ const AD = new RegExp([
  * para nunca descartar um lançamento. Na dúvida devolve false e o aviso vai para a lista.
  */
 export function isAd(text: string): boolean {
-  if (HIDDEN.test(text) || DONE.test(text) || MOVED.test(text)) return false;
+  if (isHiddenByAndroid(text) || DONE.test(text) || MOVED.test(text)) return false;
   return parseNotificationAmount(text) === null || AD.test(text);
 }

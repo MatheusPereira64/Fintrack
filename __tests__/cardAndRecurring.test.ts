@@ -209,6 +209,22 @@ test('compra no crédito aceita vai para o cartão, mesmo trocando a categoria; 
   expect((await m.accounts.findById(c.id))?.balance).toBe(1100);
 });
 
+test('sem cartão do banco, a conta escolhida na revisão vale mais que a sugerida', async () => {
+  const { findBankAccount, resolveAccount } = require('../src/modules/notifications/services/persistParsedTransaction') as typeof import('../src/modules/notifications/services/persistParsedTransaction');
+  const poupanca = await m.accounts.insert({ name: 'Banco Inter', type: 'savings', balance: 1000, color: '#000', bankName: 'Banco Inter' });
+  const compra = await m.parser.processNotification({ packageName: 'br.com.intermedium', title: 'Compra no crédito', text: 'Olá, Fulano. Você acaba de comprar R$ 50,00 em LOJA TESTE. A compra foi no crédito nacional, com o cartão final 0000.', timestamp: 1000 });
+  expect(compra.review).toMatchObject({ proposedCategory: 'Compra Crédito', proposedAmount: -50 });
+  const aviso = { bankName: 'Inter', category: 'Compra Crédito' };
+  expect(resolveAccount([poupanca], aviso, 'br.com.intermedium')?.id).toBe(poupanca.id);
+  expect(findBankAccount([poupanca], { bankName: 'Nubank' }, 'com.nu.production', false)).toBeUndefined();
+
+  const k = await m.accounts.insert({ name: 'Outro cartão', type: 'credit_card', balance: 0, invoiceAmount: 0, limit: 500, color: '#000', bankName: 'Outro' });
+  expect((await m.parser.acceptPendingReview(compra.review!.id, { accountId: 999 })).success).toBe(false);
+  expect((await m.parser.acceptPendingReview(compra.review!.id, { accountId: k.id })).success).toBe(true);
+  expect((await m.accounts.findById(k.id))?.balance).toBe(-50);
+  expect((await m.accounts.findById(poupanca.id))?.balance).toBe(1000);
+});
+
 test('apagar tudo limpa todas as tabelas, preferências e avisos, e mantém o que é do app', async () => {
   const c = await conta();
   await m.tx.insert({ accountId: c.id, date: '2026-12-10', amount: -10, description: 'x', type: 'expense' });

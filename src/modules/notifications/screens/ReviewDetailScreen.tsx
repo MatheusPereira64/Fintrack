@@ -6,12 +6,14 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../hooks/useTheme';
 import { AppHeader } from '../../../components/AppHeader';
+import { TYPE_I18N_KEYS } from '../../../components/AccountCard';
 import { useSafeBottomPadding } from '../../../hooks/useScreenPadding';
 import { PendingReviewRepository } from '../../../database/repositories/PendingReviewRepository';
 import {
   acceptPendingReview,
   ignorePendingReview,
 } from '../services/NotificationParser';
+import { CARD_PURCHASE_CATEGORY, findBankAccount, resolveAccount } from '../services/persistParsedTransaction';
 import { PendingReview, TransactionType } from '../../../models/types';
 import { useTransactionStore } from '../../../store/transactionStore';
 import { useAccountStore } from '../../../store/accountStore';
@@ -38,6 +40,7 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
 
   const categories = useCategoryStore(s => s.categories);
   const ingestAutoTransaction = useTransactionStore(s => s.ingestAutoTransaction);
+  const accounts = useAccountStore(s => s.accounts);
   const refreshTotalBalance = useAccountStore(s => s.refreshTotalBalance);
   const refreshCounts = useReviewStore(s => s.refreshCounts);
 
@@ -49,6 +52,8 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Outros');
   const [bankName, setBankName] = useState('');
+  /** Só quando a pessoa escolhe; até lá vale a sugerida, que muda se um cartão for cadastrado. */
+  const [chosenId, setChosenId] = useState<number>();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,11 +85,38 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
     return names;
   }, [categories, category]);
 
-  const handleAccept = async () => {
+  const onCard = review?.proposedCategory === CARD_PURCHASE_CATEGORY;
+  const source = { bankName: bankName.trim() || review?.proposedBankName || '', category };
+  const account = accounts.find(a => a.id === chosenId)
+    ?? (review ? resolveAccount(accounts, source, review.packageName, onCard) : undefined);
+  const offCard = onCard && type === 'expense' && account !== undefined && account.type !== 'credit_card';
+  const guessed = review !== null && account !== undefined && account.id !== chosenId
+    && !findBankAccount(accounts, source, review.packageName, onCard);
+  let accountWarning: string | undefined;
+  if (!account) accountWarning = t('reviewQueue.noAccounts');
+  else if (offCard) accountWarning = t('reviewQueue.creditOffCard');
+  else if (guessed) accountWarning = t('reviewQueue.noBankAccount', { bank: source.bankName });
+
+  const handleAccept = () => {
     if (parsedAmount <= 0 || !description.trim()) {
       Alert.alert(t('common.warning'), t('reviewQueue.validationError'));
       return;
     }
+    if (!account) {
+      Alert.alert(t('common.warning'), t('reviewQueue.noAccounts'));
+      return;
+    }
+    if (!offCard) {
+      void save(account.id);
+      return;
+    }
+    Alert.alert(t('reviewQueue.offCardTitle'), t('reviewQueue.offCardMessage', { account: account.name }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('reviewQueue.offCardConfirm'), onPress: () => { void save(account.id); } },
+    ]);
+  };
+
+  const save = async (accountId: number) => {
     setSaving(true);
     try {
       const result = await acceptPendingReview(reviewId, {
@@ -93,6 +125,7 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
         amount: parsedAmount,
         description: description.trim(),
         bankName: bankName.trim() || review?.proposedBankName || 'Banco',
+        accountId,
       });
       if (!result.success || !result.inserted || !result.transaction) {
         Alert.alert(t('common.error'), result.error ?? t('reviewQueue.saveError'));
@@ -256,6 +289,50 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
         />
 
         <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
+          {t('reviewQueue.account')}
+        </Text>
+        {accountWarning !== undefined && (
+          <View
+            accessibilityRole="alert"
+            style={[styles.warning, {
+              borderColor: colors.warning,
+              backgroundColor: colors.card,
+              borderRadius: borderRadius.md,
+              padding: spacing.md,
+              marginBottom: spacing.sm,
+            }]}
+          >
+            <Text style={[typography.styles.bodySmall, { color: colors.text }]}>{accountWarning}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Accounts')} style={{ paddingTop: spacing.sm }}>
+              <Text style={[typography.styles.labelLarge, { color: colors.primary }]}>{t('reviewQueue.goToAccounts')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        <View style={[styles.accounts, { gap: spacing.xs, marginBottom: spacing.base }]}>
+          {accounts.map(a => {
+            const active = a.id === account?.id;
+            return (
+              <TouchableOpacity
+                key={a.id}
+                onPress={() => setChosenId(a.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm,
+                  borderRadius: borderRadius.md,
+                  backgroundColor: active ? colors.primary : colors.surfaceVariant,
+                }}
+              >
+                <Text style={[typography.styles.bodySmall, { color: active ? colors.onPrimary : colors.text }]}>
+                  {`${a.name} · ${t(`accounts.types.${TYPE_I18N_KEYS[a.type]}`)}`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={[typography.styles.labelLarge, { color: colors.textSecondary, marginBottom: spacing.xs }]}>
           {t('addTransaction.category')}
         </Text>
         <ScrollView
@@ -327,6 +404,8 @@ export function ReviewDetailScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  accounts: { flexDirection: 'row', flexWrap: 'wrap' },
+  warning: { borderWidth: 1 },
   input: {
     borderWidth: 1,
     paddingHorizontal: 14,
