@@ -3,23 +3,10 @@
  */
 import { BankParser, ParsedTransaction } from '../../../models/types';
 import { parseNotificationAmount } from '../../../utils/notificationAmount';
+import { extractRecipient, extractSender, extractStore, withName } from '../../../utils/notificationText';
 
 function includes(text: string, ...terms: string[]): boolean {
   return terms.some(t => text.includes(t));
-}
-
-function extractName(text: string, after: string): string {
-  const re = new RegExp(
-    `\\b${after}:?\\s+([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,40})(?:\\s*[-|,]|\\s*r\\$|\\s*\\(|$)`,
-    'i',
-  );
-  const m = re.exec(text);
-  return m ? ` · ${m[1].trim()}` : '';
-}
-
-function extractMerchant(text: string): string | null {
-  const m = /(?:em|na loja|no estabelecimento|@)\s*([A-Za-zÀ-ú0-9 &.']{2,40}?)(?:\s*r\$|\s*no valor|\s*[-–]|\s*\*|\.|$)/i.exec(text);
-  return m ? m[1].trim() : null;
 }
 
 export const GenericBankParser: BankParser = {
@@ -36,28 +23,28 @@ export const GenericBankParser: BankParser = {
     const bankName = deriveBankName(packageName, raw);
 
     if (includes(full, 'salário', 'salary', 'folha de pagamento', 'holerite', 'pagamento de salário')) {
-      return make('income', 'Salário', v, `Salário recebido${extractName(raw, 'de')}`, bankName, title, body);
+      return make('income', 'Salário', v, withName('Salário recebido', extractSender(title, body)), bankName, title, body);
     }
 
     if (includes(full, 'pix')) {
       const isIn = includes(full, 'recebido', 'recebeu', 'recebida', 'entrada', 'pix in', 'creditado', 'você recebeu', 'voce recebeu');
       const isOut = includes(full, 'enviado', 'enviada', 'enviou', 'realizado', 'realizada',
         'efetuado', 'efetuada', 'concluído', 'concluida', 'pix out', 'debitado', 'transferi', 'pagou');
-      if (isIn) return make('income',  'Pix', v,  `Pix recebido${extractName(raw,  'de')}`,   bankName, title, body);
-      if (isOut) return make('expense','Pix', -v, `Pix enviado${extractName(raw,  'para')}`,  bankName, title, body);
+      if (isIn) return make('income',  'Pix', v,  withName('Pix recebido', extractSender(title, body)),   bankName, title, body);
+      if (isOut) return make('expense','Pix', -v, withName('Pix enviado', extractRecipient(title, body)),  bankName, title, body);
       return make('income', 'Pix', v, 'Pix', bankName, title, body);
     }
 
     if (includes(full, 'compra aprovada', 'compra realizada', 'compra no crédito', 'purchase approved',
                        'compra no cartão', 'compra efetuada', 'crédito aprovado', 'transação aprovada')) {
-      const merchant = extractMerchant(raw);
+      const merchant = extractStore(title, body);
       return make('expense', 'Compra Crédito', -v,
         merchant ? `Compra: ${merchant}` : 'Compra no cartão crédito', bankName, title, body);
     }
 
     if (includes(full, 'compra débito', 'débito automático', 'compra no débito', 'debit purchase',
                        'debitado', 'débito em conta', 'débito aprovado')) {
-      const merchant = extractMerchant(raw);
+      const merchant = extractStore(title, body);
       return make('expense', 'Compra Débito', -v,
         merchant ? `Débito: ${merchant}` : 'Compra no débito', bankName, title, body);
     }
@@ -77,7 +64,7 @@ export const GenericBankParser: BankParser = {
     }
 
     if (includes(full, 'boleto', 'pagamento de conta', 'conta paga', 'bill payment')) {
-      return make('expense', 'Boleto', -v, `Boleto${extractName(raw, 'para')}`, bankName, title, body);
+      return make('expense', 'Boleto', -v, withName('Boleto', extractRecipient(title, body)), bankName, title, body);
     }
 
     if (includes(full, 'fatura', 'pagamento de fatura', 'invoice')) {

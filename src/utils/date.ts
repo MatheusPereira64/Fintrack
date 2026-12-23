@@ -28,10 +28,11 @@ export function parseLocalISODate(iso: string): Date {
 /**
  * Converte string de data do app em Date. "AAAA-MM-DD" (sem hora) é lido no
  * fuso local: new Date() o trataria como meia-noite UTC, que no Brasil cai no
- * dia anterior.
+ * dia anterior. "AAAA-MM-DD HH:MM:SS" é o datetime('now') do SQLite, em UTC.
  */
 export function parseDate(value: string | Date): Date {
   if (typeof value !== 'string') return value;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) return new Date(`${value.replace(' ', 'T')}Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseLocalISODate(value) : new Date(value);
 }
 

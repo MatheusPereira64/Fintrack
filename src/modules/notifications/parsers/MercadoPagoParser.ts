@@ -3,25 +3,12 @@
  */
 import { BankParser, ParsedTransaction } from '../../../models/types';
 import { parseNotificationAmount } from '../../../utils/notificationAmount';
+import { extractRecipient, extractSender, extractStore, withName } from '../../../utils/notificationText';
 
 const BANK = 'Mercado Pago';
 
 function includesAny(text: string, ...terms: string[]): boolean {
   return terms.some(t => text.includes(t));
-}
-
-function extractName(text: string, prep: string): string {
-  const re = new RegExp(
-    `\\b${prep}\\s+([A-Za-zÀ-ú][A-Za-zÀ-ú .']{1,40}?)(?:\\s*[-|,]|\\s*r\\$|\\s*\\(|$)`,
-    'i',
-  );
-  const m = re.exec(text);
-  return m ? ` · ${m[1].trim()}` : '';
-}
-
-function extractMerchant(text: string): string | null {
-  const m = /(?:em|na|no|loja)\s+([A-Za-zÀ-ú0-9 &.']{2,40}?)(?:\s*r\$|\s*no valor|\s*[-–]|\.|$)/i.exec(text);
-  return m ? m[1].trim() : null;
 }
 
 function make(
@@ -45,10 +32,10 @@ export const MercadoPagoParser: BankParser = {
     // Pix
     if (includesAny(full, 'pix')) {
       if (includesAny(full, 'recebido', 'recebeu', 'você recebeu', 'voce recebeu', 'entrada', 'acreditado', 'creditado')) {
-        return make('income', 'Pix', amt, `Pix recebido${extractName(raw, 'de')}`, title, body);
+        return make('income', 'Pix', amt, withName('Pix recebido', extractSender(title, body)), title, body);
       }
       if (includesAny(full, 'enviado', 'enviou', 'realizado', 'pagaste', 'pagou', 'saída', 'saida', 'débito', 'debito')) {
-        return make('expense', 'Pix', -amt, `Pix enviado${extractName(raw, 'para')}`, title, body);
+        return make('expense', 'Pix', -amt, withName('Pix enviado', extractRecipient(title, body)), title, body);
       }
       return make('expense', 'Pix', -amt, 'Pix Mercado Pago', title, body);
     }
@@ -58,7 +45,7 @@ export const MercadoPagoParser: BankParser = {
       'compra aprovada', 'pagamento aprovado', 'pagaste', 'você pagou', 'voce pagou',
       'compra realizada', 'pago realizado',
     )) {
-      const merchant = extractMerchant(raw);
+      const merchant = extractStore(title, body);
       return make('expense', 'Compra Crédito', -amt,
         merchant ? `Compra: ${merchant}` : 'Pagamento Mercado Pago', title, body);
     }
@@ -66,7 +53,7 @@ export const MercadoPagoParser: BankParser = {
     // Dinheiro recebido / venda
     if (includesAny(full, 'recebeu um pagamento', 'você recebeu', 'voce recebeu', 'dinheiro disponível', 'dinheiro disponivel', 'venda')) {
       return make('income', 'Transferência', amt,
-        `Recebimento Mercado Pago${extractName(raw, 'de')}`, title, body);
+        withName('Recebimento Mercado Pago', extractSender(title, body)), title, body);
     }
 
     // Transferência
@@ -80,7 +67,7 @@ export const MercadoPagoParser: BankParser = {
     // Cartão
     if (includesAny(full, 'cartão', 'cartao', 'débito', 'debito', 'crédito', 'credito')) {
       if (includesAny(full, 'compra', 'pago', 'pagamento')) {
-        const merchant = extractMerchant(raw);
+        const merchant = extractStore(title, body);
         const isDebit = includesAny(full, 'débito', 'debito');
         return make('expense', isDebit ? 'Compra Débito' : 'Compra Crédito', -amt,
           merchant ? `Compra: ${merchant}` : 'Compra Mercado Pago', title, body);

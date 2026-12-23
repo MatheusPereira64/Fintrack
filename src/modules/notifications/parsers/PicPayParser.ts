@@ -3,20 +3,12 @@
  */
 import { BankParser, ParsedTransaction } from '../../../models/types';
 import { parseNotificationAmount } from '../../../utils/notificationAmount';
+import { extractRecipient, extractSender, withName } from '../../../utils/notificationText';
 
 const BANK = 'PicPay';
 
 function includesAny(text: string, ...terms: string[]): boolean {
   return terms.some(t => text.includes(t));
-}
-
-function extractName(text: string, prep: string): string {
-  const re = new RegExp(
-    `\\b${prep}\\s+([A-Za-zÀ-ú][A-Za-zÀ-ú .'@]{1,40}?)(?:\\s*[-|,]|\\s*r\\$|\\s*\\(|$)`,
-    'i',
-  );
-  const m = re.exec(text);
-  return m ? ` · ${m[1].trim()}` : '';
 }
 
 function make(
@@ -40,21 +32,21 @@ export const PicPayParser: BankParser = {
     // Pagamento / transferência PicPay entre usuários
     if (includesAny(full, 'pagou', 'você pagou', 'voce pagou', 'pagamento enviado', 'enviou')) {
       return make('expense', 'Pix', -amt,
-        `Pagamento PicPay${extractName(raw, 'para')}`, title, body);
+        withName('Pagamento PicPay', extractRecipient(title, body)), title, body);
     }
 
     if (includesAny(full, 'recebeu', 'você recebeu', 'voce recebeu', 'pagamento recebido', 'recebeu um pagamento')) {
       return make('income', 'Pix', amt,
-        `Pagamento PicPay${extractName(raw, 'de')}`, title, body);
+        withName('Pagamento PicPay', extractSender(title, body)), title, body);
     }
 
     // Pix via PicPay
     if (includesAny(full, 'pix')) {
       if (includesAny(full, 'recebido', 'recebeu', 'entrada', 'creditado')) {
-        return make('income', 'Pix', amt, `Pix recebido${extractName(raw, 'de')}`, title, body);
+        return make('income', 'Pix', amt, withName('Pix recebido', extractSender(title, body)), title, body);
       }
       if (includesAny(full, 'enviado', 'enviou', 'realizado', 'pago', 'saída', 'saida')) {
-        return make('expense', 'Pix', -amt, `Pix enviado${extractName(raw, 'para')}`, title, body);
+        return make('expense', 'Pix', -amt, withName('Pix enviado', extractRecipient(title, body)), title, body);
       }
       return make('expense', 'Pix', -amt, 'Pix PicPay', title, body);
     }

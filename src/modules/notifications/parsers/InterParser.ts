@@ -1,5 +1,6 @@
 import { BankParser, ParsedTransaction } from '../../../models/types';
 import { parseNotificationAmount } from '../../../utils/notificationAmount';
+import { extractRecipient, extractSender, extractStore, withName } from '../../../utils/notificationText';
 
 function findAmount(title: string, body: string): number | null {
   return parseNotificationAmount(`${title} ${body}`);
@@ -12,7 +13,6 @@ function includesAny(text: string, ...terms: string[]): boolean {
 export const InterParser: BankParser = {
   parse(title: string, body: string): ParsedTransaction | null {
     const full = `${title} ${body}`.toLowerCase();
-    const raw  = `${title} ${body}`;
     const amt  = findAmount(title, body);
 
     if (includesAny(full,
@@ -23,7 +23,7 @@ export const InterParser: BankParser = {
         return {
           type: 'income', category: 'Pix',
           amount: amt,
-          description: `Pix recebido${extractAfter(raw, 'de')}`,
+          description: withName('Pix recebido', extractSender(title, body), ' - '),
           bankName: 'Inter', rawTitle: title, rawBody: body,
         };
       }
@@ -38,7 +38,7 @@ export const InterParser: BankParser = {
         return {
           type: 'expense', category: 'Pix',
           amount: -amt,
-          description: `Pix enviado${extractAfter(raw, 'para')}`,
+          description: withName('Pix enviado', extractRecipient(title, body), ' - '),
           bankName: 'Inter', rawTitle: title, rawBody: body,
         };
       }
@@ -63,7 +63,7 @@ export const InterParser: BankParser = {
       return {
         type: 'expense', category: 'Compra Crédito',
         amount: -amt,
-        description: extractMerchantInter(raw) ?? 'Compra aprovada',
+        description: extractStore(title, body) ?? 'Compra aprovada',
         bankName: 'Inter', rawTitle: title, rawBody: body,
       };
     }
@@ -98,14 +98,3 @@ export const InterParser: BankParser = {
     return null;
   },
 };
-
-function extractAfter(text: string, word: string): string {
-  const re = new RegExp(`\\b${word}\\s+([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,30})`, 'i');
-  const m = re.exec(text);
-  return m ? ` - ${m[1].trim()}` : '';
-}
-
-function extractMerchantInter(text: string): string | null {
-  const m = /(?:em|no|na)\s+([A-Za-zÀ-ú0-9 &.']{2,40}?)(?:\s*r\$|\.|$)/i.exec(text);
-  return m ? m[1].trim() : null;
-}

@@ -1,5 +1,6 @@
 import { BankParser, ParsedTransaction } from '../../../models/types';
 import { parseNotificationAmount } from '../../../utils/notificationAmount';
+import { extractRecipient, extractSender, extractStore, withName } from '../../../utils/notificationText';
 
 function findAmount(title: string, body: string): number | null {
   return parseNotificationAmount(`${title} ${body}`);
@@ -12,7 +13,6 @@ function includesAny(text: string, ...terms: string[]): boolean {
 export const NubankParser: BankParser = {
   parse(title: string, body: string, _packageName: string): ParsedTransaction | null {
     const full = `${title} ${body}`.toLowerCase();
-    const raw  = `${title} ${body}`;
     const amt  = findAmount(title, body);
 
     if (includesAny(full,
@@ -53,7 +53,7 @@ export const NubankParser: BankParser = {
         return {
           type: 'expense', category: 'Pix',
           amount: -amt,
-          description: `Pix enviado${extractName(raw, 'para')}`,
+          description: withName('Pix enviado', extractRecipient(title, body), ' - '),
           bankName: 'Nubank', rawTitle: title, rawBody: body,
         };
       }
@@ -72,15 +72,35 @@ export const NubankParser: BankParser = {
         return {
           type: 'income', category: 'Pix',
           amount: amt,
-          description: `Pix recebido${extractName(raw, 'de')}`,
+          description: withName('Pix recebido', extractSender(title, body), ' - '),
           bankName: 'Nubank', rawTitle: title, rawBody: body,
         };
       }
     }
 
+    // Antes da compra: "A compra em X foi estornada" devolve dinheiro.
+    if (full.includes('estorn') && amt) {
+      return {
+        type: 'income', category: 'Estorno',
+        amount: amt,
+        description: withName('Estorno', extractStore(title, body), ': '),
+        bankName: 'Nubank', rawTitle: title, rawBody: body,
+      };
+    }
+
+    if (full.includes('nupay') && amt) {
+      const isCredit = includesAny(full, 'crédito', 'credito');
+      return {
+        type: 'expense', category: isCredit ? 'Compra Crédito' : 'Compra Débito',
+        amount: -amt,
+        description: withName('Compra', extractStore(title, body) ?? 'NuPay', ': '),
+        bankName: 'Nubank', rawTitle: title, rawBody: body,
+      };
+    }
+
     if (includesAny(full, 'compra aprovada', 'compra no', 'compra na', 'compra de r$')) {
       if (amt) {
-        const merchant = extractMerchant(raw);
+        const merchant = extractStore(title, body);
         return {
           type: 'expense', category: 'Compra Crédito',
           amount: -amt,
@@ -108,15 +128,6 @@ export const NubankParser: BankParser = {
       };
     }
 
-    if (full.includes('estorno') && amt) {
-      return {
-        type: 'income', category: 'Estorno',
-        amount: amt,
-        description: 'Estorno Nubank',
-        bankName: 'Nubank', rawTitle: title, rawBody: body,
-      };
-    }
-
     if (amt && includesAny(full, 'receb', 'enviad', 'compra', 'pagamento', 'transfer', 'pix', 'debit')) {
       const isIn = includesAny(full, 'receb', 'recebemos', 'credit', 'estorno');
       const isOut = includesAny(full, 'enviad', 'enviamos', 'pagou', 'debit');
@@ -139,14 +150,3 @@ export const NubankParser: BankParser = {
     return null;
   },
 };
-
-function extractName(text: string, preposition: string): string {
-  const regex = new RegExp(`\\b${preposition}\\s+([A-ZÀ-Ú][a-zà-ú]+(?:\\s+[A-ZÀ-Ú][a-zà-ú]+)?)`, 'i');
-  const match = regex.exec(text);
-  return match ? ` - ${match[1]}` : '';
-}
-
-function extractMerchant(text: string): string | null {
-  const match = /(?:no|na|em|@)\s+([A-Za-zÀ-ú\s&]+?)(?:\s+r\$|\s+no dia|\s+em|\.|$)/i.exec(text);
-  return match ? match[1].trim() : null;
-}

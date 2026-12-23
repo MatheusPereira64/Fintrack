@@ -1,5 +1,6 @@
 import { BankParser, ParsedTransaction } from '../../../models/types';
 import { parseBRL } from '../../../utils/currency';
+import { extractStore } from '../../../utils/notificationText';
 
 export const ItauParser: BankParser = {
   parse(title: string, body: string): ParsedTransaction | null {
@@ -30,7 +31,7 @@ export const ItauParser: BankParser = {
           type: 'expense',
           category: isDebit ? 'Compra Débito' : 'Compra Crédito',
           amount: -parseBRL(amt[1]),
-          description: extractMerchant(body) ?? (isDebit ? 'Compra débito' : 'Compra crédito'),
+          description: extractStore(title, body) ?? (isDebit ? 'Compra débito' : 'Compra crédito'),
           bankName: 'Itaú', rawTitle: title, rawBody: body,
         };
       }
@@ -80,8 +81,3 @@ export const ItauParser: BankParser = {
     return null;
   },
 };
-
-function extractMerchant(body: string): string | null {
-  const m = /(?:no|na|em)\s+([A-Za-zÀ-ú\s&0-9*]+?)(?:\s+r\$|\s+no dia|\s+valor|\.|$)/i.exec(body);
-  return m ? m[1].trim() : null;
-}

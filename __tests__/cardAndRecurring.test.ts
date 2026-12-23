@@ -234,3 +234,40 @@ test('apagar tudo limpa todas as tabelas, preferências e avisos, e mantém o qu
   const { useSettingsStore } = require('../src/store/settingsStore');
   expect(useSettingsStore.getState().settings).toMatchObject({ onboardingCompleted: false, biometricEnabled: false, userName: undefined });
 });
+
+test('avisos que já esperavam revisão são relidos com o parser novo', async () => {
+  const { PendingReviewRepository: fila } = require('../src/database/repositories/PendingReviewRepository') as typeof import('../src/database/repositories/PendingReviewRepository');
+  const antigo = {
+    packageName: 'com.nu.production', title: 'Compra no crédito aprovada', notificationTs: 1000,
+    body: 'Compra de R$ 92,54 APROVADA em LOJA TESTE para o cartão com final 0000.',
+    proposedType: 'expense' as const, proposedCategory: 'Compra Crédito', proposedAmount: -92.54,
+    proposedDescription: 'Compra: crédito aprovada Compra no crédito aprovada Compra de', proposedBankName: 'Nubank',
+  };
+  const pendente = await fila.insert(antigo);
+  const ignorado = await fila.insert({ ...antigo, notificationTs: 2000 });
+  const ilegivel = await fila.insert({ ...antigo, notificationTs: 3000, title: 'Oi', body: 'sem valor', proposedDescription: 'Manter' });
+  await fila.setStatus(ignorado.id, 'ignored');
+
+  expect(await m.parser.refreshPendingReviews()).toBe(1);
+  expect(await fila.findById(pendente.id)).toMatchObject({ proposedDescription: 'Compra: LOJA TESTE', proposedAmount: -92.54, status: 'pending' });
+  expect((await fila.findById(ignorado.id))!.proposedDescription).toBe(antigo.proposedDescription);
+  expect((await fila.findById(ilegivel.id))!.proposedDescription).toBe('Manter');
+  expect(await m.parser.refreshPendingReviews()).toBe(0);
+});
+
+test('o status do monitoramento segue a permissão do Android', async () => {
+  const { NativeModules, Platform } = require('react-native');
+  Platform.OS = 'android';
+  const permitido = jest.fn(async () => true);
+  NativeModules.NotificationModule = { ...mockNative, hasNotificationPermission: permitido };
+  const { NotificationManager } = require('../src/services/NotificationManager');
+  const { useSettingsStore } = require('../src/store/settingsStore');
+  const status = () => useSettingsStore.getState().settings.notificationPermissionGranted;
+
+  expect(status()).toBe(false);
+  await NotificationManager.syncPermission();
+  expect(status()).toBe(true);
+  permitido.mockResolvedValue(false);
+  await NotificationManager.syncPermission();
+  expect(status()).toBe(false);
+});

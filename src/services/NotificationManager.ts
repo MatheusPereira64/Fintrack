@@ -9,6 +9,7 @@ import { BudgetRepository }                     from '../database/repositories/B
 import { Logger }                               from './LoggerService';
 import { useTransactionStore }                  from '../store/transactionStore';
 import { useAccountStore }                      from '../store/accountStore';
+import { useSettingsStore }                     from '../store/settingsStore';
 import { useReviewStore }                       from '../store/reviewStore';
 import { invalidateAccountCache }               from './accountCache';
 import i18n from '../i18n/config';
@@ -66,6 +67,14 @@ class _NotificationManager {
     if (Platform.OS !== 'android' || !NotificationModule) return false;
     try { return await NotificationModule.hasNotificationPermission(); }
     catch { return false; }
+  }
+
+  /** Leva ao app o estado real da permissão, que muda nas configurações do Android. */
+  async syncPermission(): Promise<void> {
+    if (Platform.OS !== 'android' || !NotificationModule) return;
+    const granted = await this.hasPermission();
+    const { settings, setNotificationPermission } = useSettingsStore.getState();
+    if (settings.notificationPermissionGranted !== granted) await setNotificationPermission(granted);
   }
 
   async openSettings(): Promise<void> {

@@ -65,7 +65,7 @@ export function UnrecognizedInboxScreen({ navigation }: any) {
           {item.body || t('unrecognizedInbox.noBody')}
         </Text>
         <Text style={[typography.styles.caption, { color: colors.textTertiary, marginTop: 6 }]}>
-          {bank} · {formatDate(item.createdAt, 'relative')}
+          {bank} · {formatDate(item.notificationTs ? new Date(item.notificationTs) : item.createdAt, 'relative')}
         </Text>
 
         <View style={{ flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm }}>

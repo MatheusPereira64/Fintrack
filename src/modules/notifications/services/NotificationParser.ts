@@ -150,6 +150,40 @@ export async function processNotification(raw: RawNotification): Promise<ParseRe
   }
 }
 
+/**
+ * Relê os avisos que ainda esperam revisão, para que a melhoria de um parser
+ * corrija também o que já estava na fila. Devolve quantos mudaram.
+ */
+export async function refreshPendingReviews(): Promise<number> {
+  let updated = 0;
+  for (const review of await PendingReviewRepository.findPending(1000)) {
+    const parsed = await parseRawNotification({
+      packageName: review.packageName,
+      title:       review.title,
+      text:        review.body,
+      subText:     review.subText,
+      timestamp:   review.notificationTs,
+    });
+    if (!parsed) continue;
+    const same = parsed.type === review.proposedType
+      && parsed.category === review.proposedCategory
+      && parsed.amount === review.proposedAmount
+      && parsed.description === review.proposedDescription;
+    if (same) continue;
+    await PendingReviewRepository.updateProposed(review.id, {
+      proposedType:        parsed.type,
+      proposedCategory:    parsed.category,
+      proposedAmount:      parsed.amount,
+      proposedDescription: parsed.description,
+      proposedBankName:    parsed.bankName,
+      installmentCurrent:  parsed.installmentCurrent ?? null,
+      installmentTotal:    parsed.installmentTotal ?? null,
+    });
+    updated++;
+  }
+  return updated;
+}
+
 /** Aceita uma revisão pendente e grava a transação no SQLite. */
 export async function acceptPendingReview(
   reviewId: number,

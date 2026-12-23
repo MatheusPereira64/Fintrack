@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { View, ActivityIndicator, AppState, StyleSheet, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
 
@@ -17,6 +17,7 @@ import { Logger }                 from './services/LoggerService';
 import { Logo }                   from './components/Logo';
 import { AppLock }                from './components/AppLock';
 import { NotificationManager }    from './services/NotificationManager';
+import { refreshPendingReviews }  from './modules/notifications/services/NotificationParser';
 import { RecurringService }       from './services/RecurringService';
 import { UpdateService }          from './services/UpdateService';
 import { ReminderService }        from './services/ReminderService';
@@ -41,6 +42,15 @@ export default function App() {
   const billReminders   = useSettingsStore(s => s.settings?.billRemindersEnabled ?? false);
   const bills           = useBillStore(s => s.bills);
   const loadBills       = useBillStore(s => s.loadBills);
+
+  // O acesso às notificações é ligado e desligado fora do app: confere ao abrir e ao voltar.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const sync = () => NotificationManager.syncPermission().catch(err => Logger.warn('App', 'Falha ao conferir o acesso às notificações', err));
+    void sync();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') void sync(); });
+    return () => sub.remove();
+  }, [status]);
 
   // Reagenda os lembretes de fatura sempre que as contas ou a opção mudam
   // (e a cada abertura, já que o Android apaga os alarmes ao reiniciar).
@@ -82,6 +92,7 @@ export default function App() {
         Logger.info('App', 'Bootstrap concluído');
         NotificationManager.start();
         void refreshReviewCounts();
+        refreshPendingReviews().catch(err => Logger.warn('App', 'Falha ao reler avisos pendentes', err));
         if (cancelled) return;
         setStatus('ready');
 

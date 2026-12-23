@@ -59,7 +59,7 @@ export function ReviewQueueScreen({ navigation }: any) {
               {isExpense ? '−' : '+'}{formatCurrency(Math.abs(item.proposedAmount))}
             </Text>
             <Text style={[typography.styles.caption, { color: colors.textTertiary, marginTop: 4 }]}>
-              {formatDate(item.createdAt, 'relative')}
+              {formatDate(item.notificationTs ? new Date(item.notificationTs) : item.createdAt, 'relative')}
             </Text>
           </View>
         </View>
